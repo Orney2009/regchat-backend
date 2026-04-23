@@ -1,0 +1,26 @@
+# Installer avec : pip install -r requirements.txt
+
+# Supabase
+supabase==2.10.0
+
+# Google Gemini API
+google-genai==0.7.0
+
+# Traitement PDF
+pypdf==5.1.0
+pdfplumber==0.11.4
+pytesseract==0.3.13      # OCR pour les PDFs scannés
+Pillow==11.0.0           # Requis par pytesseract
+pdf2image==1.17.0        # Conversion PDF → images pour OCR
+
+# Découpage en chunks
+langchain-text-splitters==0.3.2
+tiktoken==0.8.0          # Comptage de tokens OpenAI
+
+# Utilitaires
+python-dotenv==1.0.1
+rich==13.9.4             # Affichage console coloré
+tenacity==9.0.0          # Retry automatique sur les appels API
+tqdm==4.67.1             # Barres de progression
+httpx==0.26.0
+reportlab==4.2.5
