@@ -14,7 +14,7 @@ Pillow==11.0.0           # Requis par pytesseract
 pdf2image==1.17.0        # Conversion PDF → images pour OCR
 
 # Découpage en chunks
-langchain-text-splitters==0.3.2
+langchain-text-splitters==1.1.2
 tiktoken==0.8.0          # Comptage de tokens OpenAI
 
 # Utilitaires
