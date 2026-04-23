@@ -87,6 +87,37 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
 
 ---
 
+## 🔌 Exemples d'utilisation de l'API
+
+Voici quelques exemples pratiques utilisant `curl` (ou tout outil comme Postman / Insomnia) pour interagir avec les endpoints de l'application démarrée localement.
+
+### 1. Poser une question au Chatbot (RAG)
+```bash
+curl -X POST "http://localhost:8000/api/v1/chat/" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "question": "Quelles sont les conditions pour obtenir un permis de construire à Cotonou ?",
+       "country": "BEN",
+       "domain": "urbanisme",
+       "threshold": 0.70,
+       "top_k": 4
+     }'
+```
+
+### 2. Uploader et Indexer un texte de loi (Admin)
+```bash
+curl -X POST "http://localhost:8000/api/v1/admin/documents/upload" \
+     -F "file=@/chemin/vers/votre_document.pdf" \
+     -F "reference_number=Loi-2023-01" \
+     -F "title=Code de Construction" \
+     -F "doc_type=Loi" \
+     -F "country=BEN" \
+     -F "domain=urbanisme" \
+     -F "needs_ocr=false"
+```
+
+---
+
 ## 📚 Base de Connaissances
 Elle est constituée des lois, arrêtés et décrets en vigueur en République du Bénin. Elle couvre les domaines suivants : 
 1.  **Permis de construire**
