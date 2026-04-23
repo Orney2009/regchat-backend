@@ -18,7 +18,7 @@ langchain-text-splitters==0.3.2
 tiktoken==0.8.0          # Comptage de tokens OpenAI
 
 # Utilitaires
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 rich==13.9.4             # Affichage console coloré
 tenacity==9.0.0          # Retry automatique sur les appels API
 tqdm==4.67.1             # Barres de progression
