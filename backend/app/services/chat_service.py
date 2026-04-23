@@ -1,0 +1,106 @@
+from fastapi import HTTPException
+from app.schemas.chat import ChatRequest, ChatResponse, CitedChunk
+from app.services.rag_service import RAGService
+from app.repositories.conversation_repo import ConversationRepository
+from app.clients.llm.base import LLMClient
+from app.core.config import settings
+
+class ChatService:
+    DISCLAIMER = "Ces informations sont indicatives. Consultez un professionnel pour tout projet spécifique."
+
+    def __init__(
+        self,
+        conv_repo: ConversationRepository,
+        rag_service: RAGService,
+        llm: LLMClient
+    ):
+        self.conv_repo = conv_repo
+        self.rag_service = rag_service
+        self.llm = llm
+
+    def handle_chat(self, req: ChatRequest) -> ChatResponse:
+        # 1. Resume or create conversation
+        if req.conversation_id:
+            conv_id = req.conversation_id
+            # Optionally validate conv_id existence here
+            # country_id would need to be fetched or assumed
+            try:
+                country_id = self.conv_repo.get_country_id(req.country)
+            except ValueError:
+                 raise HTTPException(status_code=400, detail="Invalid country code")
+        else:
+            try:
+                country_id = self.conv_repo.get_country_id(req.country)
+                domain_id = self.conv_repo.get_domain_id(country_id, req.domain) if req.domain else None
+                conv_id = self.conv_repo.create_conversation(country_id=country_id, domain_id=domain_id)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+
+            domain_id = None
+            if req.domain:
+                try:
+                    domain_id = self.conv_repo.get_domain_id(country_id, req.domain)
+                except ValueError as e:
+                    raise HTTPException(status_code=400, detail=str(e))
+
+        # 2. Insert User message
+        self.conv_repo.insert_message(conversation_id=conv_id, role="user", content=req.question)
+
+        # 3. RAG Retrieval
+        chunks = self.rag_service.retrieve_context(
+            query=req.question,
+            country_id=country_id,
+            domain_id=domain_id if "domain_id" in locals() else None,
+            threshold=req.threshold,
+            top_k=req.top_k
+        )
+
+        model_name = getattr(self.llm, "chat_model", "unknown-model")
+
+        # 4. Handle No Context
+        if not chunks:
+            fallback = f"Je ne dispose pas de sources réglementaires suffisantes pour répondre de manière fiable.\n\n{self.DISCLAIMER}"
+            self.conv_repo.insert_message(
+                conversation_id=conv_id,
+                role="assistant",
+                content=fallback,
+                confidence_score=0.0,
+                model_used=model_name
+            )
+            return ChatResponse(
+                answer=fallback,
+                conversation_id=conv_id,
+                confidence=0.0,
+                sources=[],
+                model_used=model_name
+            )
+
+        # 5. Generate Answer
+        prompt, cited_chunks = self.rag_service.build_prompt(req.question, chunks)
+        generation_result = self.llm.generate_content(prompt=prompt)
+        answer = generation_result["text"]
+        
+        confidence = self.rag_service.compute_confidence(chunks)
+        if confidence < 0.65:
+            answer = f"{answer}\n\n{self.DISCLAIMER}"
+
+        # 6. Insert Assistant message
+        self.conv_repo.insert_message(
+            conversation_id=conv_id,
+            role="assistant",
+            content=answer,
+            cited_chunks=cited_chunks,
+            confidence_score=confidence,
+            model_used=model_name,
+            prompt_tokens=generation_result.get("prompt_tokens"),
+            completion_tokens=generation_result.get("completion_tokens")
+        )
+
+        # 7. Return Result
+        return ChatResponse(
+            answer=answer,
+            conversation_id=conv_id,
+            confidence=confidence,
+            sources=[CitedChunk(**c) for c in cited_chunks],
+            model_used=model_name
+        )
