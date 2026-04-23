@@ -12,31 +12,86 @@ Le secteur de la construction au Bénin souffre d'une dispersion des textes rég
 * **Traçabilité** par la citation systématique des articles et textes de référence.
 * **Accompagnement** via des guides de démarches administratives étape par étape.
 
-## 🚀 Fonctionnalités (MVP)
-* **Chatbot Conversationnel :** Compréhension du français courant et technique avec maintien du contexte.
-* **Moteur RAG (Retrieval-Augmented Generation) :** Recherche sémantique dans une base de connaissances indexée.
-* **Génération de Fiches PDF :** Export de synthèses sur des sujets précis (ex: normes parasismiques).
-* **Suivi des Procédures :** Détails des pièces requises, interlocuteurs et délais légaux pour les permis de construire.
-* **Indicateur de Confiance :** Chaque réponse affiche son niveau de fiabilité pour éviter les erreurs d'interprétation.
-
-## 🛠 Architecture Technique
-Le projet repose sur une architecture modulaire et orientée microservices pour garantir la scalabilité.
+## 🛠 Architecture Technique (Clean Architecture)
+Le projet repose désormais sur une structure modulaire (Clean Architecture / Domain-Driven Design) isolée dans le dossier `backend/`.
 
 | Composant | Technologie |
 | :--- | :--- |
-| **LLM** | Gemini |
-| **Orchestration** | LangChain / LlamaIndex |
-| **Base Vectorielle** | Pinecone ou Qdrant |
-| **Backend** | FastAPI (Python) |
-| **Frontend** | Next.js (React) |
-| **Authentification** | Supabase Auth |
+| **Backend API** | FastAPI (Python 3.10+) |
+| **LLM Orchestrator** | Factory Pattern (Google Gemini, OpenAI, Anthropic supportés) |
+| **Base Relationnelle & Vectorielle** | Supabase (PostgreSQL + pgvector) |
+| **Workers Asynchrones** | Celery + Redis |
+| **Dépendances** | `uv` / `poetry` (`pyproject.toml`) |
+
+---
+
+## ⚙️ Processus de Setup du Projet
+
+Pour exécuter le projet localement, accédez au dossier `backend/` et suivez ces étapes :
+
+1. **Pré-requis :** 
+   - Avoir Python 3.10 ou supérieur.
+   - Avoir [uv](https://docs.astral.sh/uv/) (ou Poetry) pour gérer les paquets.
+   - Un serveur **Redis** local (`redis-server`) fonctionnel pour Celery.
+
+2. **Installation des dépendances :**
+   ```bash
+   cd backend
+   uv pip install -e . # ou uv sync
+   ```
+
+3. **Variables d'Environnement :**
+   Copiez ou mettez à jour votre fichier `backend/.env` avec vos informations (clés LLM, accès Supabase et URLs Celery). 
+   *(Les variables sont validées automatiquement par `app/core/config.py` via Pydantic).*
+
+4. **Démarrage des Services :**
+   - **Serveur API** : 
+     ```bash
+     uvicorn app.main:app --reload
+     ```
+   - **Worker Celery** (Dans un autre terminal) : 
+     ```bash
+     celery -A app.workers.tasks worker --loglevel=info
+     ```
+
+---
+
+## 📥 Processus d'indexation d'un document
+
+L'ingestion des nouveaux textes de lois a été complètement automatisée via des tâches en arrière-plan pour ne pas heurter les performances globales.
+
+1. **Upload initial :** L'utilisateur soumet un document PDF. Ses métadonnées sont créées en base de données et le PDF est déposé dans le _Storage Supabase_.
+2. **File d'attente (Celery) :** Un évènement est déclenché mettant l'UID du document dans la file d'attente Redis de `IngestionWorker`.
+3. **Extraction :** Le service télécharge temporairement le PDF et l'analyse via PyPDF. Si le texte est illisible (ex: scan direct), un outil **OCR (Tesseract)** prend le relai atomatiquement.
+4. **Chunking :** Le texte juridique est fragmenté intelligemment en préservant le sens grâce à une séparation des Articles, Titres et Paragraphes (`RecursiveCharacterTextSplitter`).
+5. **Embedding & Datalake :** Le service produit un vecteur numérique pour chaque fragment via le client LLM (ex: Gemini Embeddings) et procède à une insertion "batchée" (par lots) de tous les vecteurs dans Supabase pgvector grâce au `DocumentRepository`.
+
+---
+
+## 🤖 Fonctionnement de l'API
+
+L'application repose sur **FastAPI** et met en place des patterns d'Injection de Dépendances (`Depends`).
+
+- **Endpoint d'entrée (`/api/v1/chat`) :**
+  Accepte une requête JSON (validée via Pydantic dans `ChatRequest`) de l'utilisateur contenant sa question et contextes régionaux/règlementaires.
+
+- **Endpoint Cloud Admin (`/api/v1/admin/documents/upload`) :**
+  Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
+
+- **Orchestration (ChatService) :**
+  Dès que la route est appelée, le framework injecte le `ChatService` qui coordonne les requêtes :
+  1. Le service interroge le `ConversationRepository` pour créer une trace du chat.
+  2. Il appelle le `RAGService` qui transforme la question en vecteurs, récupère les morceaux de règles pertinents enregistrés (`search_chunks`).
+  3. L'assembleur crée un prompt incluant ces sources et l'envoie au modèle de langage sélectionné via notre usine `LLMFactory` (agnostique du cloud).
+  4. La réponse retournée est sauvegardée et transmise instantanément au client au format JSON.
+
+---
 
 ## 📚 Base de Connaissances
-Elle est constituée des lois, arrêtés et decrets en vigueur en République du Bénin. Elle couvre les domaines suivants : 
+Elle est constituée des lois, arrêtés et décrets en vigueur en République du Bénin. Elle couvre les domaines suivants : 
 1.  **Permis de construire**
 2.  **Normes d'urbanisme**
 3.  **Agréments & Licences** professionnels
 
 
----
 *Note : Ce projet est un outil d'aide à la décision. Les informations fournies sont indicatives et ne remplacent pas le conseil d'un professionnel qualifié.*

@@ -47,6 +47,35 @@ class DocumentRepository:
             result = sb.table("source_documents").insert(payload).execute()
             return result.data[0]["id"]
 
+    def upload_pdf_to_storage(self, file_content: bytes, document_id: str, reference_number: str) -> str:
+        """
+        Upload le fichier depuis la mémoire dans le bucket Supabase Storage 'regulations'.
+        Retourne le chemin de stockage Cloud.
+        """
+        sb = get_supabase_client()
+        bucket = settings.STORAGE_BUCKET
+        storage_path = f"{document_id}/{reference_number}.pdf"
+
+        try:
+            sb.storage.from_(bucket).upload(
+                path=storage_path,
+                file=file_content,
+                file_options={"content-type": "application/pdf", "upsert": "true"},
+            )
+        except Exception as e:
+            raise RuntimeError(f"Erreur lors de l'upload Storage: {e}")
+
+        # Mettre à jour le chemin dans source_documents
+        sb.table("source_documents").update({"storage_path": storage_path}).eq("id", document_id).execute()
+        return storage_path
+
+    def get_document_by_id(self, document_id: str) -> Dict[str, Any]:
+        sb = get_supabase_client()
+        result = sb.table("source_documents").select("*").eq("id", document_id).single().execute()
+        if not result.data:
+            raise ValueError(f"Document {document_id} introuvable en base.")
+        return result.data
+
     def mark_document_indexed(self, document_id: str, chunk_count: int) -> None:
         sb = get_supabase_client()
         sb.table("source_documents").update({
