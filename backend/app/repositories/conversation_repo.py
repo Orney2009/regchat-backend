@@ -31,6 +31,7 @@ class ConversationRepository:
         domain_id: Optional[str] = None,
         language: str = "fr",
         is_anonymous: bool = True,
+        user_id: Optional[str] = None,
         title: str = "Session MVP",
     ) -> str:
         sb = get_supabase_client()
@@ -38,11 +39,47 @@ class ConversationRepository:
             "country_id": country_id,
             "domain_id": domain_id,
             "session_language": language,
-            "is_anonymous": is_anonymous,
+            "is_anonymous": is_anonymous if user_id is None else False,
+            "user_id": user_id,
             "title": title,
         }
         result = sb.table("conversations").insert(payload).execute()
         return result.data[0]["id"]
+        
+    def get_user_conversations(self, user_id: str) -> List[Dict[str, Any]]:
+        sb = get_supabase_client()
+        result = (
+            sb.table("conversations")
+            .select("*")
+            .eq("user_id", user_id)
+            .order("created_at", desc=True)
+            .execute()
+        )
+        return result.data or []
+
+    def get_conversation_with_messages(self, conversation_id: str, user_id: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        sb = get_supabase_client()
+        # Fetch conversation
+        conv_query = sb.table("conversations").select("*").eq("id", conversation_id)
+        if user_id:
+            conv_query = conv_query.eq("user_id", user_id)
+        conv_result = conv_query.single().execute()
+        
+        if not conv_result.data:
+            return None
+            
+        conv_data = conv_result.data
+        
+        # Fetch messages
+        msg_result = (
+            sb.table("messages")
+            .select("*")
+            .eq("conversation_id", conversation_id)
+            .order("created_at", desc=False)
+            .execute()
+        )
+        conv_data["messages"] = msg_result.data or []
+        return conv_data
 
     def insert_message(
         self,

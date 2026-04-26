@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     # LLM Provider Configuration
     # Can be 'google', 'openai', or 'anthropic'
     DEFAULT_LLM_PROVIDER: str = "google"
-    DEFAULT_CHAT_MODEL: str = "gemini-1.5-pro"
+    DEFAULT_CHAT_MODEL: str = "gemma-4-26b-a4b-it"
     DEFAULT_EMBEDDING_MODEL: str = "gemini-embedding-001"
     DEFAULT_EMBEDDING_DIMENSIONS: int = 1536
     

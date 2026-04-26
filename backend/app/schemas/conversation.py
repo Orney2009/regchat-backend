@@ -15,4 +15,5 @@ class ConversationSchema(BaseModel):
     title: str
     country_id: str
     domain_id: Optional[str] = None
+    user_id: Optional[str] = None
     messages: List[MessageSchema] = []

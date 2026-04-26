@@ -32,5 +32,6 @@ class Conversation:
     domain_id: Optional[str] = None
     session_language: str = "fr"
     is_anonymous: bool = True
+    user_id: Optional[str] = None
     title: str = "New Conversation"
     messages: List[Message] = field(default_factory=list)

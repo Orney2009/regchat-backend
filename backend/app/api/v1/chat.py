@@ -2,13 +2,19 @@ from fastapi import APIRouter, Depends
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services.chat_service import ChatService
 from app.api.deps import get_chat_service
+from app.api.auth_deps import get_optional_user
 
 router = APIRouter()
 
 @router.post("/", response_model=ChatResponse, summary="Pose une question au Chatbot RAG")
-def handle_chat_request(request: ChatRequest, chat_service: ChatService = Depends(get_chat_service)):
+def handle_chat_request(
+    request: ChatRequest, 
+    chat_service: ChatService = Depends(get_chat_service),
+    user = Depends(get_optional_user)
+):
     """
     Accepte une question utilisateur et un contexte (pays, domaine) 
     pour générer une réponse sourcée via RAG + LLM.
     """
-    return chat_service.handle_chat(request)
+    user_id = user.id if user else None
+    return chat_service.handle_chat(request, user_id=user_id)

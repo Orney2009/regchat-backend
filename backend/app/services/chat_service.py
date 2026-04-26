@@ -18,12 +18,11 @@ class ChatService:
         self.rag_service = rag_service
         self.llm = llm
 
-    def handle_chat(self, req: ChatRequest) -> ChatResponse:
+    def handle_chat(self, req: ChatRequest, user_id: str = None) -> ChatResponse:
         # 1. Resume or create conversation
         if req.conversation_id:
             conv_id = req.conversation_id
-            # Optionally validate conv_id existence here
-            # country_id would need to be fetched or assumed
+            # TODO: Optionally validate ownership here with self.conv_repo.get_conversation_with_messages
             try:
                 country_id = self.conv_repo.get_country_id(req.country)
             except ValueError:
@@ -32,7 +31,7 @@ class ChatService:
             try:
                 country_id = self.conv_repo.get_country_id(req.country)
                 domain_id = self.conv_repo.get_domain_id(country_id, req.domain) if req.domain else None
-                conv_id = self.conv_repo.create_conversation(country_id=country_id, domain_id=domain_id)
+                conv_id = self.conv_repo.create_conversation(country_id=country_id, domain_id=domain_id, user_id=user_id)
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=str(e))
 

@@ -20,6 +20,7 @@ Le projet repose désormais sur une structure modulaire (Clean Architecture / Do
 | **Backend API** | FastAPI (Python 3.10+) |
 | **LLM Orchestrator** | Factory Pattern (Google Gemini, OpenAI, Anthropic supportés) |
 | **Base Relationnelle & Vectorielle** | Supabase (PostgreSQL + pgvector) |
+| **Authentification** | Supabase Auth (JWT / Bearer Token) |
 | **Workers Asynchrones** | Celery + Redis |
 | **Dépendances** | `uv` / `poetry` (`pyproject.toml`) |
 
@@ -72,18 +73,33 @@ L'ingestion des nouveaux textes de lois a été complètement automatisée via d
 
 L'application repose sur **FastAPI** et met en place des patterns d'Injection de Dépendances (`Depends`).
 
-- **Endpoint d'entrée (`/api/v1/chat`) :**
-  Accepte une requête JSON (validée via Pydantic dans `ChatRequest`) de l'utilisateur contenant sa question et contextes régionaux/règlementaires.
+- **`POST /api/v1/chat/` — Chat RAG :**
+  Accepte une requête JSON (validée via Pydantic dans `ChatRequest`) de l'utilisateur contenant sa question et contextes régionaux/règlementaires. Si un token JWT est fourni dans l'en-tête, la conversation est automatiquement liée à l'utilisateur connecté ; sinon elle reste anonyme.
 
-- **Endpoint Cloud Admin (`/api/v1/admin/documents/upload`) :**
+- **`POST /api/v1/admin/documents/upload` — Admin :**
   Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
+
+- **`GET /api/v1/conversations/` — Historique utilisateur :** *(Authentification requise)*
+  Retourne la liste de toutes les conversations de l'utilisateur connecté, classées par date de création.
+
+- **`GET /api/v1/conversations/{id}` — Détail d'une conversation :** *(Authentification requise)*
+  Retourne les messages complets d'une conversation. L'accès est restreint au propriétaire de la conversation.
 
 - **Orchestration (ChatService) :**
   Dès que la route est appelée, le framework injecte le `ChatService` qui coordonne les requêtes :
-  1. Le service interroge le `ConversationRepository` pour créer une trace du chat.
+  1. Le service interroge le `ConversationRepository` pour créer une trace du chat (avec `user_id` si l'utilisateur est connecté).
   2. Il appelle le `RAGService` qui transforme la question en vecteurs, récupère les morceaux de règles pertinents enregistrés (`search_chunks`).
   3. L'assembleur crée un prompt incluant ces sources et l'envoie au modèle de langage sélectionné via notre usine `LLMFactory` (agnostique du cloud).
   4. La réponse retournée est sauvegardée et transmise instantanément au client au format JSON.
+
+---
+
+## 🔐 Gestion des Utilisateurs et Authentification
+
+L'application supporte à la fois des sessions pour les utilisateurs enregistrés et pour les invités anonymes :
+- **Inscription & Connexion :** Le processus (login, création de compte, mot de passe oublié) est entièrement géré côté **Frontend** via le SDK **Supabase Auth**. Notre API FastAPI de Backend ne gère ni l'enregistrement ni les mots de passe.
+- **Vérification Sécurisée (JWT) :** Une fois connecté sur l'UI, le Frontend obtient un "Access Token" (JWT). Il transmet ce token dans l'en-tête de chacune de ses requêtes (`Authorization: Bearer <token>`).
+- **Cloisonnement des conversations :** Notre Backend FastAPI intercepte le token, le valide auprès de Supabase, extrait l'identifiant exact de l'utilisateur (`user_id`), et lui associe la conversation. Cela permet à chaque utilisateur de lister son propre historique de chat et de reprendre d'anciennes questions.
 
 ---
 
@@ -114,6 +130,30 @@ curl -X POST "http://localhost:8000/api/v1/admin/documents/upload" \
      -F "country=BEN" \
      -F "domain=urbanisme" \
      -F "needs_ocr=false"
+```
+
+### 3. Poser une question en tant qu'utilisateur connecté
+```bash
+curl -X POST "http://localhost:8000/api/v1/chat/" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE" \
+     -d '{
+       "question": "Quelles sont les conditions pour obtenir un permis de construire à Cotonou ?",
+       "country": "BEN",
+       "domain": "urbanisme"
+     }'
+```
+
+### 4. Lister ses conversations (Utilisateur connecté)
+```bash
+curl -X GET "http://localhost:8000/api/v1/conversations/" \
+     -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE"
+```
+
+### 5. Recharger une conversation et ses messages
+```bash
+curl -X GET "http://localhost:8000/api/v1/conversations/{conversation_id}" \
+     -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE"
 ```
 
 ---

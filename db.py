@@ -261,18 +261,20 @@ def get_default_country_id(country_code: str = "BEN") -> str:
     return get_country_id(country_code)
 
 
-def create_anonymous_conversation(
+def create_conversation(
     country_id: str,
     domain_id: Optional[str] = None,
     language: str = "fr",
+    user_id: Optional[str] = None,
 ) -> str:
-    """Crée une conversation anonyme et retourne son ID."""
+    """Crée une conversation et retourne son ID."""
     sb = get_client()
     payload = {
         "country_id": country_id,
         "domain_id": domain_id,
         "session_language": language,
-        "is_anonymous": True,
+        "is_anonymous": user_id is None,
+        "user_id": user_id,
         "title": "Session MVP",
     }
     result = sb.table("conversations").insert(payload).execute()
