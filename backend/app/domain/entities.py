@@ -35,3 +35,17 @@ class Conversation:
     user_id: Optional[str] = None
     title: str = "New Conversation"
     messages: List[Message] = field(default_factory=list)
+
+@dataclass
+class Sheet:
+    id: str
+    title: str
+    subject: str
+    country_id: str
+    content_md: str = ""
+    domain_id: Optional[str] = None
+    user_id: Optional[str] = None
+    storage_path: Optional[str] = None
+    sheet_type: str = "synthese"
+    created_at: Optional[datetime] = None
+

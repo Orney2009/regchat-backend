@@ -21,6 +21,7 @@ Le projet repose désormais sur une structure modulaire (Clean Architecture / Do
 | **LLM Orchestrator** | Factory Pattern (Google Gemini, OpenAI, Anthropic supportés) |
 | **Base Relationnelle & Vectorielle** | Supabase (PostgreSQL + pgvector) |
 | **Authentification** | Supabase Auth (JWT / Bearer Token) |
+| **Génération PDF** | ReportLab (fiches synthétiques structurées) |
 | **Workers Asynchrones** | Celery + Redis |
 | **Dépendances** | `uv` / `poetry` (`pyproject.toml`) |
 
@@ -85,12 +86,19 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
 - **`GET /api/v1/conversations/{id}` — Détail d'une conversation :** *(Authentification requise)*
   Retourne les messages complets d'une conversation. L'accès est restreint au propriétaire de la conversation.
 
-- **Orchestration (ChatService) :**
-  Dès que la route est appelée, le framework injecte le `ChatService` qui coordonne les requêtes :
-  1. Le service interroge le `ConversationRepository` pour créer une trace du chat (avec `user_id` si l'utilisateur est connecté).
-  2. Il appelle le `RAGService` qui transforme la question en vecteurs, récupère les morceaux de règles pertinents enregistrés (`search_chunks`).
+- **`POST /api/v1/sheets/generate` — Génération de fiche PDF :**
+  Génère une fiche synthétique PDF sur un sujet réglementaire via RAG + LLM. La fiche est structurée en 5 sections imposées (Résumé, Textes de référence, Démarches, Points de vigilance) et peut être personnalisée avec les paramètres du projet de l'utilisateur (localisation, surface, type de construction…). Le PDF est stocké sur Supabase et une URL de téléchargement signée (1h) est retournée.
+
+- **`GET /api/v1/sheets/{id}` — Récupérer une fiche existante :** *(Authentification requise)*
+  Retourne les métadonnées et l'URL de téléchargement d'une fiche précédemment générée.
+
+- **Orchestration (ChatService / SheetService) :**
+  Dès que la route est appelée, le framework injecte le service concerné qui coordonne les requêtes :
+  1. Le service interroge le `ConversationRepository` / résout le pays et le domaine.
+  2. Il appelle le `RAGService` qui transforme la question en vecteurs, récupère les morceaux de règles pertinents (`search_chunks`).
   3. L'assembleur crée un prompt incluant ces sources et l'envoie au modèle de langage sélectionné via notre usine `LLMFactory` (agnostique du cloud).
-  4. La réponse retournée est sauvegardée et transmise instantanément au client au format JSON.
+  4. Pour les fiches : le `SheetRenderer` convertit le Markdown généré en PDF, qui est uploadé sur Supabase Storage.
+  5. La réponse (ou l'URL de téléchargement) est transmise instantanément au client au format JSON.
 
 ---
 
@@ -154,6 +162,35 @@ curl -X GET "http://localhost:8000/api/v1/conversations/" \
 ```bash
 curl -X GET "http://localhost:8000/api/v1/conversations/{conversation_id}" \
      -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE"
+```
+
+### 6. Générer une fiche synthétique PDF (anonyme)
+```bash
+curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
+     -H "Content-Type: application/json" \
+     -d '{
+       "subject": "Normes parasismiques Bénin",
+       "country": "BEN",
+       "domain": "construction"
+     }'
+```
+
+### 7. Générer une fiche personnalisée avec paramètres projet (connecté)
+```bash
+curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE" \
+     -d '{
+       "subject": "Permis de construire Cotonou",
+       "country": "BEN",
+       "project_params": {
+         "project_name": "Villa Dupont",
+         "location": "Cotonou, Akpakpa",
+         "construction_type": "Résidentiel",
+         "surface_m2": 250,
+         "floors": 2
+       }
+     }'
 ```
 
 ---
