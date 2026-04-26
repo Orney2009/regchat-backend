@@ -1,4 +1,3 @@
-import io
 from typing import Optional, Dict, Any
 from app.clients.supabase_client import get_supabase_client
 
@@ -65,7 +64,7 @@ class SheetRepository:
 
         sb.storage.from_(bucket).upload(
             path=storage_path,
-            file=io.BytesIO(pdf_bytes),
+            file=pdf_bytes,
             file_options={"content-type": "application/pdf", "upsert": "true"},
         )
         return storage_path
