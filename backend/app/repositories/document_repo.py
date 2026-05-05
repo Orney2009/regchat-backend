@@ -1,9 +1,87 @@
+from collections import defaultdict
 from typing import Optional, List, Dict, Any
-import os
 from app.clients.supabase_client import get_supabase_client
 from app.core.config import settings
 
 class DocumentRepository:
+    @staticmethod
+    def _rank_recent_by_doc_type(documents: List[Dict[str, Any]], per_doc_type: int) -> List[Dict[str, Any]]:
+        sorted_docs = sorted(
+            documents,
+            key=lambda item: (item.get("enacted_date") or "", item.get("created_at") or ""),
+            reverse=True,
+        )
+
+        counters: Dict[str, int] = defaultdict(int)
+        selected: List[Dict[str, Any]] = []
+
+        for doc in sorted_docs:
+            doc_type = doc.get("doc_type") or "Inconnu"
+            if counters[doc_type] >= per_doc_type:
+                continue
+            counters[doc_type] += 1
+            selected.append(doc)
+
+        return selected
+
+    def _build_document_signed_url(self, storage_path: Optional[str], expires_in: int = 3600) -> Optional[str]:
+        if not storage_path:
+            return None
+
+        sb = get_supabase_client()
+        try:
+            result = sb.storage.from_(settings.STORAGE_BUCKET).create_signed_url(
+                path=storage_path,
+                expires_in=expires_in,
+            )
+            return result.get("signedURL")
+        except Exception:
+            return None
+
+    def list_recent_regulations_by_type(self, country_id: str, per_doc_type: int = 5) -> List[Dict[str, Any]]:
+        sb = get_supabase_client()
+
+        result = (
+            sb.table("source_documents")
+            .select("doc_type,title,enacted_date,storage_path,domain_id,raw_metadata,created_at")
+            .eq("country_id", country_id)
+            .order("enacted_date", desc=True)
+            .execute()
+        )
+        documents = result.data or []
+
+        domain_ids = {doc.get("domain_id") for doc in documents if doc.get("domain_id")}
+        domain_by_id: Dict[str, str] = {}
+        if domain_ids:
+            domain_result = (
+                sb.table("regulatory_domains")
+                .select("id,slug,name")
+                .in_("id", list(domain_ids))
+                .execute()
+            )
+            domain_by_id = {
+                row["id"]: row.get("slug") or row.get("name")
+                for row in (domain_result.data or [])
+            }
+
+        ranked = self._rank_recent_by_doc_type(documents=documents, per_doc_type=per_doc_type)
+
+        output: List[Dict[str, Any]] = []
+        for doc in ranked:
+            metadata = doc.get("raw_metadata") if isinstance(doc.get("raw_metadata"), dict) else {}
+            output.append(
+                {
+                    "doc_type": doc.get("doc_type") or "Inconnu",
+                    "domain": domain_by_id.get(doc.get("domain_id")),
+                    "title": doc.get("title") or "",
+                    "description": metadata.get("description"),
+                    "enacted_date": doc.get("enacted_date"),
+                    "url": self._build_document_signed_url(doc.get("storage_path")),
+                }
+            )
+
+        return output
+
     def get_or_create_document(
         self,
         reference_number: str,
