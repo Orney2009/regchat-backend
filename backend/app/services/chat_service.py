@@ -64,14 +64,16 @@ class ChatService:
                 role="assistant",
                 content=fallback,
                 confidence_score=0.0,
-                model_used=model_name
+                model_used=model_name,
+                isMarkdown=True
             )
             return ChatResponse(
                 answer=fallback,
                 conversation_id=conv_id,
                 confidence=0.0,
                 sources=[],
-                model_used=model_name
+                model_used=model_name,
+                isMarkdown=True
             )
 
         # 5. Generate Answer
@@ -101,5 +103,6 @@ class ChatService:
             conversation_id=conv_id,
             confidence=confidence,
             sources=[CitedChunk(**c) for c in cited_chunks],
-            model_used=model_name
+            model_used=model_name,
+            isMarkdown=True
         )

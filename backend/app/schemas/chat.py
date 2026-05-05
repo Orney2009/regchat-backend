@@ -22,3 +22,4 @@ class ChatResponse(BaseModel):
     confidence: float
     sources: List[CitedChunk]
     model_used: str
+    isMarkdown: bool = Field(default=False, description="Indique si la réponse est formatée en Markdown.")
