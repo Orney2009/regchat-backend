@@ -17,3 +17,12 @@ Le `dry-run` valide:
 - la présence des fichiers listés,
 - la cohérence des métadonnées minimales,
 - la capacité du pipeline à extraire/chunker/embed sans insertion en base.
+
+Reprise d'upload Storage pour les arrêtés déjà créés en base:
+
+```bash
+python repair_arrete_uploads.py --dry-run
+python repair_arrete_uploads.py
+```
+
+Ce script ne réingère pas les documents. Il remet uniquement les PDFs `Arrete-*` dans le bucket `regulations` et met à jour `source_documents.storage_path` quand l'objet manque ou doit être réparé.
