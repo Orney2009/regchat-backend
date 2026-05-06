@@ -16,6 +16,7 @@ class _FakeDocumentRepo:
         assert per_doc_type == 5
         return [
             {
+                "id": "doc-123",
                 "doc_type": "Loi",
                 "domain": "urbanisme",
                 "title": "Loi cadre urbanisme",
@@ -38,6 +39,7 @@ def test_get_regulations_returns_expected_contract():
     payload = response.json()
     assert isinstance(payload, list)
     assert payload[0] == {
+        "id": "doc-123",
         "doc_type": "Loi",
         "domain": "urbanisme",
         "title": "Loi cadre urbanisme",
