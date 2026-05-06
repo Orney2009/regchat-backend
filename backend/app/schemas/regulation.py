@@ -4,6 +4,7 @@ from pydantic import BaseModel
 
 
 class RegulationItem(BaseModel):
+    id: str
     doc_type: str
     domain: Optional[str] = None
     title: str

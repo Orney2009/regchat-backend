@@ -43,7 +43,7 @@ class DocumentRepository:
 
         result = (
             sb.table("source_documents")
-            .select("doc_type,title,enacted_date,storage_path,domain_id,raw_metadata,created_at")
+            .select("id,doc_type,title,enacted_date,storage_path,domain_id,raw_metadata,created_at")
             .eq("country_id", country_id)
             .order("enacted_date", desc=True)
             .execute()
@@ -71,6 +71,7 @@ class DocumentRepository:
             metadata = doc.get("raw_metadata") if isinstance(doc.get("raw_metadata"), dict) else {}
             output.append(
                 {
+                    "id": doc.get("id"),
                     "doc_type": doc.get("doc_type") or "Inconnu",
                     "domain": domain_by_id.get(doc.get("domain_id")),
                     "title": doc.get("title") or "",
