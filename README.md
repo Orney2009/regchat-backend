@@ -196,9 +196,8 @@ curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
          "location": "Cotonou, Akpakpa",
          "construction_type": "Résidentiel",
          "surface_m2": 250,
-         "floors": 2
-       }
-     }'
+         "floors": 2}
+      }'
 ```
 
 ---
