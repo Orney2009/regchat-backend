@@ -49,7 +49,7 @@ Pour exécuter le projet localement, accédez au dossier `backend/` et suivez ce
 4. **Démarrage des Services :**
    - **Serveur API** : 
      ```bash
-     uvicorn app.main:app --reload
+     uvicorn app.main:app --reloadSupabase Auth / users table
      ```
    - **Worker Celery** (Dans un autre terminal) : 
      ```bash

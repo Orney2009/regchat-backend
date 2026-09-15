@@ -4,6 +4,22 @@ from app.clients.supabase_client import get_supabase_client
 
 security = HTTPBearer(auto_error=False)
 
+
+def _ensure_custom_user(sb, auth_user):
+    """
+    Ensure a corresponding row exists in the custom `users` table.
+    If absent, insert a minimal record using the auth user's id and email.
+    """
+    try:
+        # Check existence
+        check = sb.table("users").select("id").eq("id", auth_user.id).single().execute()
+        if not check.data:
+            payload = {"id": auth_user.id, "email": getattr(auth_user, "email", None)}
+            sb.table("users").insert(payload).execute()
+    except Exception:
+        # Do not raise here: failing to sync custom table should not block auth
+        pass
+
 def get_optional_user(credentials: HTTPAuthorizationCredentials = Depends(security)):
     """
     Extrait l'utilisateur de Supabase s'il fournit un token valide.
@@ -15,7 +31,13 @@ def get_optional_user(credentials: HTTPAuthorizationCredentials = Depends(securi
     sb = get_supabase_client()
     try:
         user_response = sb.auth.get_user(token)
-        return user_response.user
+        if user_response and getattr(user_response, "user", None):
+            try:
+                _ensure_custom_user(sb, user_response.user)
+            except Exception:
+                pass
+            return user_response.user
+        return None
     except Exception:
         return None
 
@@ -40,6 +62,12 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
                 detail="Token invalide ou expiré",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        # Ensure the auth user exists in the custom `users` table to avoid FK errors
+        try:
+            _ensure_custom_user(sb, user_response.user)
+        except Exception:
+            # If syncing fails, still allow authentication to succeed; handle DB errors later
+            pass
         return user_response.user
     except Exception:
         raise HTTPException(
