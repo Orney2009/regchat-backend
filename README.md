@@ -1,4 +1,30 @@
-# RegChat — Expert en Réglementation de la Construction au Bénin 🇧🇯
+# RegChat · Backend
+
+> **EN** · AI assistant for building and urban-planning regulations in Bénin: answers questions in plain language, cites the exact legal articles, and generates PDF compliance sheets. RAG over official texts, FastAPI, pgvector.
+> **FR** · Assistant IA de la réglementation de la construction et de l'urbanisme au Bénin : répond en langage naturel, cite les articles de loi exacts et génère des fiches PDF. RAG sur les textes officiels, FastAPI, pgvector.
+
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white) ![pgvector](https://img.shields.io/badge/Supabase-pgvector-3ECF8E?logo=supabase&logoColor=white) ![Celery](https://img.shields.io/badge/Celery-Redis-37814A?logo=celery&logoColor=white) ![LLM](https://img.shields.io/badge/LLM-Gemini_|_OpenAI_|_Anthropic-6b7280)
+
+Frontend: [regchat-frontend](https://github.com/Orney2009/regchat-frontend)
+
+## English summary
+
+**Problem.** Construction rules in Bénin are scattered across laws, decrees and orders. Architects, contractors and private owners struggle to know which text applies to their project.
+
+**What RegChat does**
+- Answers regulatory questions in natural language, **grounded only in official texts** and **citing the articles** it relies on
+- Generates **PDF compliance sheets** (summary, reference texts, procedures, points of attention) tailored to the user's project
+- Keeps a per-user conversation history (Supabase Auth, JWT)
+
+**Engineering highlights**
+- **Clean architecture**: API, services, repositories and LLM clients are separated; an `LLMFactory` makes the model provider swappable (Gemini, OpenAI, Anthropic)
+- **Ingestion pipeline**: PDF upload → background Celery job → text extraction with **OCR fallback** (Tesseract) for scanned texts → structure-aware chunking (articles, titles) → embeddings → batch insert into **pgvector**
+- **Retrieval** with similarity threshold and top-k, then answer generation with sources
+
+---
+
+*Documentation détaillée en français ci-dessous.*
+
 
 **RegChat** est un assistant conversationnel intelligent conçu pour centraliser et rendre accessible la connaissance réglementaire liée à l'urbanisme et à la construction en République du Bénin. Il utilise une architecture de pointe pour fournir des réponses fiables, sourcées et actionnables aux professionnels du secteur et aux particuliers.
 
@@ -17,7 +43,7 @@ Le projet repose désormais sur une structure modulaire (Clean Architecture / Do
 
 | Composant | Technologie |
 | :--- | :--- |
-| **Backend API** | FastAPI (Python 3.10+) |
+| **Backend API** | FastAPI (Python 3.11+) |
 | **LLM Orchestrator** | Factory Pattern (Google Gemini, OpenAI, Anthropic supportés) |
 | **Base Relationnelle & Vectorielle** | Supabase (PostgreSQL + pgvector) |
 | **Authentification** | Supabase Auth (JWT / Bearer Token) |
@@ -32,7 +58,7 @@ Le projet repose désormais sur une structure modulaire (Clean Architecture / Do
 Pour exécuter le projet localement, accédez au dossier `backend/` et suivez ces étapes :
 
 1. **Pré-requis :** 
-   - Avoir Python 3.10 ou supérieur.
+   - Avoir Python 3.11 ou supérieur.
    - Avoir [uv](https://docs.astral.sh/uv/) (ou Poetry) pour gérer les paquets.
    - Un serveur **Redis** local (`redis-server`) fonctionnel pour Celery.
 
@@ -74,22 +100,22 @@ L'ingestion des nouveaux textes de lois a été complètement automatisée via d
 
 L'application repose sur **FastAPI** et met en place des patterns d'Injection de Dépendances (`Depends`).
 
-- **`POST /api/v1/chat/` — Chat RAG :**
+- **`POST /api/v1/chat/` : Chat RAG :**
   Accepte une requête JSON (validée via Pydantic dans `ChatRequest`) de l'utilisateur contenant sa question et contextes régionaux/règlementaires. Si un token JWT est fourni dans l'en-tête, la conversation est automatiquement liée à l'utilisateur connecté ; sinon elle reste anonyme.
 
-- **`POST /api/v1/admin/documents/upload` — Admin :**
+- **`POST /api/v1/admin/documents/upload` : Admin :**
   Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
 
-- **`GET /api/v1/conversations/` — Historique utilisateur :** *(Authentification requise)*
+- **`GET /api/v1/conversations/` : Historique utilisateur :** *(Authentification requise)*
   Retourne la liste de toutes les conversations de l'utilisateur connecté, classées par date de création.
 
-- **`GET /api/v1/conversations/{id}` — Détail d'une conversation :** *(Authentification requise)*
+- **`GET /api/v1/conversations/{id}` : Détail d'une conversation :** *(Authentification requise)*
   Retourne les messages complets d'une conversation. L'accès est restreint au propriétaire de la conversation.
 
-- **`POST /api/v1/sheets/generate` — Génération de fiche PDF :**
+- **`POST /api/v1/sheets/generate` : Génération de fiche PDF :**
   Génère une fiche synthétique PDF sur un sujet réglementaire via RAG + LLM. La fiche est structurée en 5 sections imposées (Résumé, Textes de référence, Démarches, Points de vigilance) et peut être personnalisée avec les paramètres du projet de l'utilisateur (localisation, surface, type de construction…). Le PDF est stocké sur Supabase et une URL de téléchargement signée (1h) est retournée.
 
-- **`GET /api/v1/sheets/{id}` — Récupérer une fiche existante :** *(Authentification requise)*
+- **`GET /api/v1/sheets/{id}` : Récupérer une fiche existante :** *(Authentification requise)*
   Retourne les métadonnées et l'URL de téléchargement d'une fiche précédemment générée.
 
 - **Orchestration (ChatService / SheetService) :**
