@@ -17,7 +17,7 @@ Le projet repose désormais sur une structure modulaire (Clean Architecture / Do
 
 | Composant | Technologie |
 | :--- | :--- |
-| **Backend API** | FastAPI (Python 3.10+) |
+| **Backend API** | FastAPI (Python 3.11+) |
 | **LLM Orchestrator** | Factory Pattern (Google Gemini, OpenAI, Anthropic supportés) |
 | **Base Relationnelle & Vectorielle** | Supabase (PostgreSQL + pgvector) |
 | **Authentification** | Supabase Auth (JWT / Bearer Token) |
@@ -32,7 +32,7 @@ Le projet repose désormais sur une structure modulaire (Clean Architecture / Do
 Pour exécuter le projet localement, accédez au dossier `backend/` et suivez ces étapes :
 
 1. **Pré-requis :** 
-   - Avoir Python 3.10 ou supérieur.
+   - Avoir Python 3.11 ou supérieur.
    - Avoir [uv](https://docs.astral.sh/uv/) (ou Poetry) pour gérer les paquets.
    - Un serveur **Redis** local (`redis-server`) fonctionnel pour Celery.
 
