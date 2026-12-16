@@ -1,9 +1,16 @@
+from typing import Optional
+
 from fastapi import HTTPException
-from app.schemas.chat import ChatRequest, ChatResponse, CitedChunk
-from app.services.rag_service import RAGService
-from app.repositories.conversation_repo import ConversationRepository
+
 from app.clients.llm.base import LLMClient
 from app.core.config import settings
+from app.repositories.conversation_repo import ConversationRepository
+from app.schemas.chat import ChatRequest, ChatResponse, CitedChunk
+from app.services.rag_service import RAGService
+
+CONVERSATION_NOT_FOUND = "Conversation introuvable ou vous n'y avez pas accès"
+SESSION_EXPIRED = "Session expirée, reconnectez-vous."
+
 
 class ChatService:
     DISCLAIMER = "Ces informations sont indicatives. Consultez un professionnel pour tout projet spécifique."
@@ -18,11 +25,38 @@ class ChatService:
         self.rag_service = rag_service
         self.llm = llm
 
-    def handle_chat(self, req: ChatRequest, user_id: str = None) -> ChatResponse:
+    def _ensure_can_continue(
+        self, conversation_id: str, user_id: Optional[str], token_rejected: bool
+    ) -> None:
+        conversation = self.conv_repo.find_conversation(conversation_id)
+        # Une conversation anonyme reste ouverte à qui détient son identifiant (le
+        # frontend le renvoie à chaque message, y compris après une connexion en
+        # cours de discussion) ; celle d'un utilisateur n'est ouverte qu'à lui.
+        if conversation is not None and conversation["user_id"] in (None, user_id):
+            return
+        # Jeton refusé (souvent expiré) : on invite à se reconnecter plutôt que de
+        # laisser croire la conversation perdue. Inexistante ou étrangère, la
+        # réponse est la même dans chaque cas, pour ne pas révéler son existence.
+        if token_rejected:
+            raise HTTPException(
+                status_code=401,
+                detail=SESSION_EXPIRED,
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        raise HTTPException(status_code=404, detail=CONVERSATION_NOT_FOUND)
+
+    def handle_chat(
+        self, req: ChatRequest, user_id: Optional[str] = None, token_rejected: bool = False
+    ) -> ChatResponse:
+        """
+        Répond à la question en créant ou poursuivant une conversation.
+        `token_rejected` : un jeton a été fourni mais refusé (l'appelant est traité en anonyme).
+        Lève 404 (conversation inaccessible) ou 401 (jeton refusé sur une conversation protégée).
+        """
         # 1. Resume or create conversation
         if req.conversation_id:
             conv_id = req.conversation_id
-            # TODO: Optionally validate ownership here with self.conv_repo.get_conversation_with_messages
+            self._ensure_can_continue(conv_id, user_id, token_rejected)
             try:
                 country_id = self.conv_repo.get_country_id(req.country)
             except ValueError:

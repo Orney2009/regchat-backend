@@ -71,7 +71,7 @@ def test_small_anonymous_upload_still_gets_401(client):
 
 
 class _StubChatService:
-    def handle_chat(self, request, user_id=None):
+    def handle_chat(self, request, user_id=None, token_rejected=False):
         return {
             "answer": "ok", "conversation_id": "c", "confidence": 1.0,
             "sources": [], "model_used": "fake",

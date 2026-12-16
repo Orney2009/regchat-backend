@@ -108,6 +108,7 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
 
 - **`POST /api/v1/chat/` : Chat RAG :**
   Accepte une requête JSON (validée via Pydantic dans `ChatRequest`) de l'utilisateur contenant sa question et contextes régionaux/règlementaires. Si un token JWT est fourni dans l'en-tête, la conversation est automatiquement liée à l'utilisateur connecté ; sinon elle reste anonyme.
+  Pour poursuivre une conversation, renvoyer son `conversation_id`. Une conversation liée à un utilisateur ne peut être poursuivie que par lui ; une conversation anonyme reste ouverte à quiconque détient son identifiant (y compris après une connexion en cours de discussion). Une conversation inexistante ou appartenant à quelqu'un d'autre renvoie le même `404` (« Conversation introuvable ou vous n'y avez pas accès »), pour ne pas révéler son existence. Si un token est fourni mais refusé (souvent expiré) et que la conversation n'est pas anonyme, la réponse est `401` (« Session expirée, reconnectez-vous. ») : le client doit rafraîchir la session.
 
 - **`POST /api/v1/admin/documents/upload` : Admin :** *(Rôle administrateur requis)*
   Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
