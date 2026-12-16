@@ -47,11 +47,14 @@ class ConversationRepository:
         return result.data[0]["id"]
         
     def find_conversation(self, conversation_id: str) -> Optional[Dict[str, Any]]:
-        """Retourne `{"id", "user_id"}` de la conversation, ou None si elle n'existe pas."""
+        """
+        Retourne `{"id", "user_id", "country_id", "domain_id"}` de la conversation,
+        ou None si elle n'existe pas.
+        """
         sb = get_supabase_client()
         result = (
             sb.table("conversations")
-            .select("id, user_id")
+            .select("id, user_id, country_id, domain_id")
             .eq("id", conversation_id)
             .limit(1)
             .execute()
