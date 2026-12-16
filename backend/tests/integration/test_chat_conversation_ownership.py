@@ -17,6 +17,8 @@ ALICE_ID = "6b1f3c2e-8d4a-4f0e-9a7b-2c5d1e3f4a60"
 BOB_ID = "0e9d8c7b-6a5f-4e3d-8c2b-1a0f9e8d7c6b"
 ALICE_CONVERSATION = "a3c1e5f7-9b2d-4e6f-8a0c-1b3d5f7e9a2c"
 ANONYMOUS_CONVERSATION = "f2e4d6c8-0a1b-4c3d-9e5f-7a6b8c0d2e4f"
+BOB_CONVERSATION = "c7d9e1f3-5a6b-4c8d-a0e2-4f6a8b0c2d4e"
+UNKNOWN_CONVERSATION = "9d8c7b6a-5f4e-4d3c-b2a1-0f9e8d7c6b5a"
 NOT_FOUND = {"detail": "Conversation introuvable ou vous n'y avez pas accès"}
 
 
@@ -50,6 +52,7 @@ class _FakeConversationRepo:
         self.conversations = {
             ALICE_CONVERSATION: {"id": ALICE_CONVERSATION, "user_id": ALICE_ID},
             ANONYMOUS_CONVERSATION: {"id": ANONYMOUS_CONVERSATION, "user_id": None},
+            BOB_CONVERSATION: {"id": BOB_CONVERSATION, "user_id": BOB_ID},
         }
         self.messages = []
 
@@ -216,17 +219,14 @@ EXPIRED_TOKEN = "expired-token"
 
 @pytest.mark.parametrize(
     "conversation_id",
-    [ALICE_CONVERSATION, "unknown"],
-    ids=["own-conversation", "unknown-conversation"],
+    [ALICE_CONVERSATION, BOB_CONVERSATION, UNKNOWN_CONVERSATION],
+    ids=["own-conversation", "foreign-conversation", "unknown-conversation"],
 )
 def test_rejected_token_on_a_protected_conversation_asks_to_log_in_again(
     client, conv_repo, llm, conversation_id
 ):
     # Même réponse que la conversation existe ou non : un jeton invalide ne doit
     # pas permettre de sonder l'existence d'une conversation.
-    if conversation_id == "unknown":
-        conversation_id = str(uuid4())
-
     response = _ask(client, conversation_id, token=EXPIRED_TOKEN)
 
     assert response.status_code == 401
