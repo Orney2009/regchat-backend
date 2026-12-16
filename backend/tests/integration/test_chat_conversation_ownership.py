@@ -208,3 +208,43 @@ def test_new_conversation_without_token_stays_anonymous(client, conv_repo):
     assert response.status_code == 200
     new_id = response.json()["conversation_id"]
     assert conv_repo.conversations[new_id]["user_id"] is None
+
+
+SESSION_EXPIRED = {"detail": "Session expirée, reconnectez-vous."}
+EXPIRED_TOKEN = "expired-token"
+
+
+@pytest.mark.parametrize(
+    "conversation_id",
+    [ALICE_CONVERSATION, "unknown"],
+    ids=["own-conversation", "unknown-conversation"],
+)
+def test_rejected_token_on_a_protected_conversation_asks_to_log_in_again(
+    client, conv_repo, llm, conversation_id
+):
+    # Même réponse que la conversation existe ou non : un jeton invalide ne doit
+    # pas permettre de sonder l'existence d'une conversation.
+    if conversation_id == "unknown":
+        conversation_id = str(uuid4())
+
+    response = _ask(client, conversation_id, token=EXPIRED_TOKEN)
+
+    assert response.status_code == 401
+    assert response.json() == SESSION_EXPIRED
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert conv_repo.messages == []
+    assert llm.calls == []
+
+
+def test_rejected_token_still_continues_an_anonymous_conversation(client, conv_repo):
+    response = _ask(client, ANONYMOUS_CONVERSATION, token=EXPIRED_TOKEN)
+
+    assert response.status_code == 200
+    assert response.json()["conversation_id"] == ANONYMOUS_CONVERSATION
+
+
+def test_rejected_token_still_starts_an_anonymous_conversation(client, conv_repo):
+    response = _ask(client, token=EXPIRED_TOKEN)
+
+    assert response.status_code == 200
+    assert conv_repo.conversations[response.json()["conversation_id"]]["user_id"] is None

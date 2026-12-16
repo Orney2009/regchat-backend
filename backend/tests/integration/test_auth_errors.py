@@ -35,7 +35,7 @@ class _RecordingChatService:
     def __init__(self):
         self.calls = []
 
-    def handle_chat(self, request, user_id=None):
+    def handle_chat(self, request, user_id=None, token_rejected=False):
         self.calls.append(user_id)
         return {
             "answer": "réponse",
