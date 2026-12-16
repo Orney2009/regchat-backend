@@ -148,6 +148,12 @@ def test_admin_upload_is_saved_and_queued(client, doc_repo, ingestion_task):
     response = _upload(client, token=ADMIN_TOKEN)
 
     assert response.status_code == 200
-    assert response.json()["status"] == "queued"
+    assert response.json() == {
+        "status": "queued",
+        "message": "Le document a été sauvegardé. L'indexation est en file d'attente.",
+        "document_id": "doc-123",
+        "storage_path": "doc-123/Loi-2023-01.pdf",
+    }
     assert len(doc_repo.created) == 1
+    assert doc_repo.uploaded == ["doc-123"]
     assert ingestion_task.queued == ["doc-123"]
