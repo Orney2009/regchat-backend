@@ -1,7 +1,9 @@
+import logging
 from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
+from supabase_auth.errors import AuthApiError
 from supabase_auth.types import User, UserResponse
 
 from app.api import auth_deps
@@ -36,7 +38,7 @@ USERS_BY_TOKEN = {
 class _FakeSupabaseAuth:
     def get_user(self, token):
         if token not in USERS_BY_TOKEN:
-            raise Exception("JWT invalide")
+            raise AuthApiError("invalid JWT", 403, "bad_jwt")
         return UserResponse(user=USERS_BY_TOKEN[token])
 
 
@@ -178,3 +180,42 @@ def test_every_admin_route_rejects_anonymous_requests(client, method, path):
     response = client.request(method, path)
 
     assert response.status_code == 401
+
+
+SECRET = "postgres://service_role:s3cr3t@db.internal:5432"
+
+
+class _FailingStorageDocumentRepo(_RecordingDocumentRepo):
+    def upload_pdf_to_storage(self, file_content, document_id, reference_number):
+        raise RuntimeError(f"storage unreachable at {SECRET}")
+
+
+class _BrokerDownTask:
+    def delay(self, document_id):
+        raise ConnectionError(f"redis refused at {SECRET}")
+
+
+def test_internal_failure_is_logged_without_leaking_details(
+    client, monkeypatch, caplog
+):
+    client.app.dependency_overrides[get_document_repo] = lambda: _FailingStorageDocumentRepo()
+
+    with caplog.at_level(logging.ERROR, logger="app.api.v1.admin"):
+        response = _upload(client, token=ADMIN_TOKEN)
+
+    assert response.status_code == 500
+    assert SECRET not in response.text
+    assert "storage unreachable" not in response.text
+    assert any(r.exc_info and SECRET in str(r.exc_info[1]) for r in caplog.records)
+
+
+def test_queue_failure_is_logged_without_leaking_details(client, monkeypatch, caplog):
+    monkeypatch.setattr(admin, "process_document_ingestion", _BrokerDownTask())
+
+    with caplog.at_level(logging.ERROR, logger="app.api.v1.admin"):
+        response = _upload(client, token=ADMIN_TOKEN)
+
+    assert response.status_code == 500
+    assert SECRET not in response.text
+    assert "redis" not in response.text
+    assert any(r.exc_info and SECRET in str(r.exc_info[1]) for r in caplog.records)

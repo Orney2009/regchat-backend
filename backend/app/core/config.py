@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # Ingestion Batch Config
     BATCH_SIZE: int = 50
 
+    # FastAPI lit le corps multipart avant de résoudre l'auth : sans plafond,
+    # un anonyme peut faire bufferiser un fichier arbitraire avant son 401.
+    MAX_ADMIN_REQUEST_BYTES: int = 50 * 1024 * 1024
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

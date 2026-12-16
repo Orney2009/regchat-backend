@@ -1,4 +1,4 @@
-import traceback
+import logging
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
@@ -7,6 +7,8 @@ from app.api.deps import get_conversation_repo, get_document_repo
 from app.repositories.conversation_repo import ConversationRepository
 from app.repositories.document_repo import DocumentRepository
 from app.workers.ingestion_worker import process_document_ingestion
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(dependencies=[Depends(require_admin)])
 
@@ -72,7 +74,11 @@ async def upload_document(
         try:
             process_document_ingestion.delay(document_id)
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Échec de mise en file d'attente Celery: {e}")
+            logger.exception("Mise en file Celery impossible pour le document %s", document_id)
+            raise HTTPException(
+                status_code=500,
+                detail="Le document a été enregistré mais son indexation n'a pas pu être lancée.",
+            ) from e
 
         return {
             "status": "queued",
@@ -85,5 +91,5 @@ async def upload_document(
         # Relayer les erreurs HTTP standard
         raise
     except Exception as e:
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Erreur système interne: {str(e)}")
+        logger.exception("Échec de l'upload du document %s", reference_number)
+        raise HTTPException(status_code=500, detail="Erreur système interne.") from e

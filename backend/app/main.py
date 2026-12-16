@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
 from app.core.config import settings
+from app.core.request_size import MaxBodySizeMiddleware
 
 def create_app() -> FastAPI:
     app = FastAPI(
@@ -11,6 +12,12 @@ def create_app() -> FastAPI:
         openapi_url=f"{settings.API_V1_STR}/openapi.json",
         docs_url=f"{settings.API_V1_STR}/docs",
         redoc_url=f"{settings.API_V1_STR}/redoc",
+    )
+
+    app.add_middleware(
+        MaxBodySizeMiddleware,
+        path_prefix=f"{settings.API_V1_STR}/admin",
+        max_bytes=settings.MAX_ADMIN_REQUEST_BYTES,
     )
 
     # Set all CORS enabled origins
