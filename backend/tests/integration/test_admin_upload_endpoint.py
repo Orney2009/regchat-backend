@@ -140,6 +140,7 @@ def test_role_in_user_metadata_does_not_grant_admin(client, doc_repo, ingestion_
     response = _upload(client, token=SELF_PROCLAIMED_ADMIN_TOKEN)
 
     assert response.status_code == 403
+    assert response.json() == {"detail": "Accès réservé aux administrateurs"}
     _assert_nothing_happened(doc_repo, ingestion_task)
 
 
