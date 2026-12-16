@@ -193,3 +193,11 @@ def test_new_conversation_is_attached_to_the_caller(client, conv_repo):
     assert response.status_code == 200
     new_id = response.json()["conversation_id"]
     assert conv_repo.conversations[new_id]["user_id"] == "alice"
+
+
+def test_new_conversation_without_token_stays_anonymous(client, conv_repo):
+    response = _ask(client)
+
+    assert response.status_code == 200
+    new_id = response.json()["conversation_id"]
+    assert conv_repo.conversations[new_id]["user_id"] is None
