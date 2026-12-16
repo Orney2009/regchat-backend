@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
+from supabase_auth.errors import AuthApiError
 from supabase_auth.types import User, UserResponse
 
 from app.api import auth_deps
@@ -36,7 +37,7 @@ USERS_BY_TOKEN = {
 class _FakeSupabaseAuth:
     def get_user(self, token):
         if token not in USERS_BY_TOKEN:
-            raise Exception("JWT invalide")
+            raise AuthApiError("invalid JWT", 403, "bad_jwt")
         return UserResponse(user=USERS_BY_TOKEN[token])
 
 
