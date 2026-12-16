@@ -10,7 +10,7 @@ google-genai==0.7.0
 pypdf==5.1.0
 pdfplumber==0.11.4
 pytesseract==0.3.13      # OCR pour les PDFs scannés
-Pillow==11.0.0           # Requis par pytesseract
+Pillow==13.0.0           # Requis par pytesseract
 pdf2image==1.17.0        # Conversion PDF → images pour OCR
 
 # Découpage en chunks
