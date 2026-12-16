@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Any, Dict, Optional
 
 from fastapi import HTTPException
 
@@ -27,13 +27,13 @@ class ChatService:
 
     def _ensure_can_continue(
         self, conversation_id: str, user_id: Optional[str], token_rejected: bool
-    ) -> None:
+    ) -> Dict[str, Any]:
         conversation = self.conv_repo.find_conversation(conversation_id)
         # Une conversation anonyme reste ouverte à qui détient son identifiant (le
         # frontend le renvoie à chaque message, y compris après une connexion en
         # cours de discussion) ; celle d'un utilisateur n'est ouverte qu'à lui.
         if conversation is not None and conversation["user_id"] in (None, user_id):
-            return
+            return conversation
         # Jeton refusé (souvent expiré) : on invite à se reconnecter plutôt que de
         # laisser croire la conversation perdue. Inexistante ou étrangère, la
         # réponse est la même dans chaque cas, pour ne pas révéler son existence.
@@ -56,11 +56,11 @@ class ChatService:
         # 1. Resume or create conversation
         if req.conversation_id:
             conv_id = req.conversation_id
-            self._ensure_can_continue(conv_id, user_id, token_rejected)
-            try:
-                country_id = self.conv_repo.get_country_id(req.country)
-            except ValueError:
-                 raise HTTPException(status_code=400, detail="Invalid country code")
+            conversation = self._ensure_can_continue(conv_id, user_id, token_rejected)
+            # Le pays et le domaine sont fixés à la création : ceux de la requête
+            # (pays par défaut BEN) ne doivent pas déplacer le RAG d'une conversation reprise.
+            country_id = conversation["country_id"]
+            domain_id = conversation["domain_id"]
         else:
             try:
                 country_id = self.conv_repo.get_country_id(req.country)
@@ -69,13 +69,6 @@ class ChatService:
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=str(e))
 
-            domain_id = None
-            if req.domain:
-                try:
-                    domain_id = self.conv_repo.get_domain_id(country_id, req.domain)
-                except ValueError as e:
-                    raise HTTPException(status_code=400, detail=str(e))
-
         # 2. Insert User message
         self.conv_repo.insert_message(conversation_id=conv_id, role="user", content=req.question)
 
@@ -83,7 +76,7 @@ class ChatService:
         chunks = self.rag_service.retrieve_context(
             query=req.question,
             country_id=country_id,
-            domain_id=domain_id if "domain_id" in locals() else None,
+            domain_id=domain_id,
             threshold=req.threshold,
             top_k=req.top_k
         )

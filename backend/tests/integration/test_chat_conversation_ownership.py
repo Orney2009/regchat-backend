@@ -47,12 +47,21 @@ class _FakeSupabase:
     auth = _FakeSupabaseAuth()
 
 
+def _conversation(conversation_id, user_id, country_id="country-ben-uuid", domain_id=None):
+    return {
+        "id": conversation_id,
+        "user_id": user_id,
+        "country_id": country_id,
+        "domain_id": domain_id,
+    }
+
+
 class _FakeConversationRepo:
     def __init__(self):
         self.conversations = {
-            ALICE_CONVERSATION: {"id": ALICE_CONVERSATION, "user_id": ALICE_ID},
-            ANONYMOUS_CONVERSATION: {"id": ANONYMOUS_CONVERSATION, "user_id": None},
-            BOB_CONVERSATION: {"id": BOB_CONVERSATION, "user_id": BOB_ID},
+            ALICE_CONVERSATION: _conversation(ALICE_CONVERSATION, ALICE_ID),
+            ANONYMOUS_CONVERSATION: _conversation(ANONYMOUS_CONVERSATION, None),
+            BOB_CONVERSATION: _conversation(BOB_CONVERSATION, BOB_ID),
         }
         self.messages = []
 
@@ -64,7 +73,9 @@ class _FakeConversationRepo:
 
     def create_conversation(self, country_id, domain_id=None, user_id=None, **_):
         conversation_id = str(uuid4())
-        self.conversations[conversation_id] = {"id": conversation_id, "user_id": user_id}
+        self.conversations[conversation_id] = _conversation(
+            conversation_id, user_id, country_id, domain_id
+        )
         return conversation_id
 
     def find_conversation(self, conversation_id):
