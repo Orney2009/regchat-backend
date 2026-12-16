@@ -39,9 +39,6 @@ class _FakeSupabaseAuth:
 class _FakeSupabase:
     auth = _FakeSupabaseAuth()
 
-    def table(self, _name):
-        raise Exception("users table unavailable in tests")
-
 
 class _FakeConversationRepo:
     def get_country_id(self, country_code):
