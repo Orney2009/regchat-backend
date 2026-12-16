@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,8 +13,10 @@ from app.main import create_app
 CHAT_URL = "/api/v1/chat/"
 ALICE_TOKEN = "alice-token"
 BOB_TOKEN = "bob-token"
-ALICE_CONVERSATION = "conv-alice"
-ANONYMOUS_CONVERSATION = "conv-anonymous"
+ALICE_ID = "6b1f3c2e-8d4a-4f0e-9a7b-2c5d1e3f4a60"
+BOB_ID = "0e9d8c7b-6a5f-4e3d-8c2b-1a0f9e8d7c6b"
+ALICE_CONVERSATION = "a3c1e5f7-9b2d-4e6f-8a0c-1b3d5f7e9a2c"
+ANONYMOUS_CONVERSATION = "f2e4d6c8-0a1b-4c3d-9e5f-7a6b8c0d2e4f"
 NOT_FOUND = {"detail": "Conversation introuvable ou vous n'y avez pas accès"}
 
 
@@ -28,7 +31,7 @@ def _user(user_id):
     )
 
 
-USERS_BY_TOKEN = {ALICE_TOKEN: _user("alice"), BOB_TOKEN: _user("bob")}
+USERS_BY_TOKEN = {ALICE_TOKEN: _user(ALICE_ID), BOB_TOKEN: _user(BOB_ID)}
 
 
 class _FakeSupabaseAuth:
@@ -45,7 +48,7 @@ class _FakeSupabase:
 class _FakeConversationRepo:
     def __init__(self):
         self.conversations = {
-            ALICE_CONVERSATION: {"id": ALICE_CONVERSATION, "user_id": "alice"},
+            ALICE_CONVERSATION: {"id": ALICE_CONVERSATION, "user_id": ALICE_ID},
             ANONYMOUS_CONVERSATION: {"id": ANONYMOUS_CONVERSATION, "user_id": None},
         }
         self.messages = []
@@ -57,7 +60,7 @@ class _FakeConversationRepo:
         return "domain-uuid"
 
     def create_conversation(self, country_id, domain_id=None, user_id=None, **_):
-        conversation_id = f"conv-{len(self.conversations)}"
+        conversation_id = str(uuid4())
         self.conversations[conversation_id] = {"id": conversation_id, "user_id": user_id}
         return conversation_id
 
@@ -157,7 +160,7 @@ def test_anonymous_caller_cannot_write_into_a_users_conversation(client, conv_re
 
 
 def test_unknown_conversation_is_reported_like_a_foreign_one(client, conv_repo, llm):
-    response = _ask(client, "conv-does-not-exist", token=ALICE_TOKEN)
+    response = _ask(client, str(uuid4()), token=ALICE_TOKEN)
 
     _assert_refused_without_side_effects(response, conv_repo, llm)
 
@@ -196,7 +199,7 @@ def test_new_conversation_is_attached_to_the_caller(client, conv_repo):
 
     assert response.status_code == 200
     new_id = response.json()["conversation_id"]
-    assert conv_repo.conversations[new_id]["user_id"] == "alice"
+    assert conv_repo.conversations[new_id]["user_id"] == ALICE_ID
 
 
 def test_new_conversation_without_token_stays_anonymous(client, conv_repo):
