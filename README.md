@@ -109,7 +109,7 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
 - **`POST /api/v1/chat/` : Chat RAG :**
   Accepte une requête JSON (validée via Pydantic dans `ChatRequest`) de l'utilisateur contenant sa question et contextes régionaux/règlementaires. Si un token JWT est fourni dans l'en-tête, la conversation est automatiquement liée à l'utilisateur connecté ; sinon elle reste anonyme.
 
-- **`POST /api/v1/admin/documents/upload` : Admin :**
+- **`POST /api/v1/admin/documents/upload` : Admin :** *(Rôle administrateur requis)*
   Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
 
 - **`GET /api/v1/conversations/` : Historique utilisateur :** *(Authentification requise)*
@@ -141,6 +141,14 @@ L'application supporte à la fois des sessions pour les utilisateurs enregistré
 - **Vérification Sécurisée (JWT) :** Une fois connecté sur l'UI, le Frontend obtient un "Access Token" (JWT). Il transmet ce token dans l'en-tête de chacune de ses requêtes (`Authorization: Bearer <token>`).
 - **Cloisonnement des conversations :** Notre Backend FastAPI intercepte le token, le valide auprès de Supabase, extrait l'identifiant exact de l'utilisateur (`user_id`), et lui associe la conversation. Cela permet à chaque utilisateur de lister son propre historique de chat et de reprendre d'anciennes questions.
 
+- **Rôle administrateur :** Toutes les routes `/api/v1/admin/*` exigent un utilisateur connecté dont `app_metadata.role` vaut `admin` (sinon `401` sans token valide, `403` pour un utilisateur ordinaire). Le rôle se lit dans `app_metadata` et non dans `user_metadata`, que l'utilisateur peut modifier lui-même. Pour l'attribuer, exécutez dans l'éditeur SQL Supabase :
+  ```sql
+  update auth.users
+  set raw_app_meta_data = raw_app_meta_data || '{"role": "admin"}'
+  where email = 'admin@exemple.com';
+  ```
+  Le backend relit l'utilisateur auprès de Supabase à chaque requête : le rôle est donc effectif immédiatement, sans reconnexion.
+
 ---
 
 ## 🔌 Exemples d'utilisation de l'API
@@ -163,6 +171,7 @@ curl -X POST "http://localhost:8000/api/v1/chat/" \
 ### 2. Uploader et Indexer un texte de loi (Admin)
 ```bash
 curl -X POST "http://localhost:8000/api/v1/admin/documents/upload" \
+     -H "Authorization: Bearer VOTRE_JWT_TOKEN_ADMIN" \
      -F "file=@/chemin/vers/votre_document.pdf" \
      -F "reference_number=Loi-2023-01" \
      -F "title=Code de Construction" \

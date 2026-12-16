@@ -1,0 +1,144 @@
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.api import auth_deps
+from app.api.deps import get_conversation_repo, get_document_repo
+from app.api.v1 import admin
+from app.main import create_app
+
+UPLOAD_URL = "/api/v1/admin/documents/upload"
+ADMIN_TOKEN = "admin-token"
+MEMBER_TOKEN = "member-token"
+SELF_PROCLAIMED_ADMIN_TOKEN = "self-proclaimed-admin-token"
+
+USERS_BY_TOKEN = {
+    ADMIN_TOKEN: SimpleNamespace(
+        id="admin-id", email="admin@example.com",
+        app_metadata={"role": "admin"}, user_metadata={},
+    ),
+    MEMBER_TOKEN: SimpleNamespace(
+        id="member-id", email="member@example.com",
+        app_metadata={}, user_metadata={},
+    ),
+    SELF_PROCLAIMED_ADMIN_TOKEN: SimpleNamespace(
+        id="sneaky-id", email="sneaky@example.com",
+        app_metadata={}, user_metadata={"role": "admin"},
+    ),
+}
+
+
+class _FakeSupabaseAuth:
+    def get_user(self, token):
+        if token not in USERS_BY_TOKEN:
+            raise Exception("invalid JWT")
+        return SimpleNamespace(user=USERS_BY_TOKEN[token])
+
+
+class _FakeSupabase:
+    auth = _FakeSupabaseAuth()
+
+    def table(self, _name):
+        raise Exception("users table unavailable in tests")
+
+
+class _FakeConversationRepo:
+    def get_country_id(self, country_code):
+        return "country-ben-uuid"
+
+    def get_domain_id(self, country_id, domain):
+        return "domain-uuid"
+
+
+class _RecordingDocumentRepo:
+    def __init__(self):
+        self.created = []
+
+    def get_or_create_document(self, **kwargs):
+        self.created.append(kwargs)
+        return "doc-123"
+
+    def upload_pdf_to_storage(self, file_content, document_id, reference_number):
+        return f"{document_id}/{reference_number}.pdf"
+
+
+class _RecordingIngestionTask:
+    def __init__(self):
+        self.queued = []
+
+    def delay(self, document_id):
+        self.queued.append(document_id)
+
+
+@pytest.fixture
+def doc_repo():
+    return _RecordingDocumentRepo()
+
+
+@pytest.fixture
+def ingestion_task(monkeypatch):
+    task = _RecordingIngestionTask()
+    monkeypatch.setattr(admin, "process_document_ingestion", task)
+    return task
+
+
+@pytest.fixture
+def client(monkeypatch, doc_repo, ingestion_task):
+    monkeypatch.setattr(auth_deps, "get_supabase_client", lambda: _FakeSupabase())
+    app = create_app()
+    app.dependency_overrides[get_conversation_repo] = lambda: _FakeConversationRepo()
+    app.dependency_overrides[get_document_repo] = lambda: doc_repo
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _upload(client, token=None):
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    return client.post(
+        UPLOAD_URL,
+        headers=headers,
+        files={"file": ("loi.pdf", b"%PDF-1.4 fake", "application/pdf")},
+        data={"reference_number": "Loi-2023-01", "title": "Code", "doc_type": "Loi"},
+    )
+
+
+def test_anonymous_upload_is_rejected_without_side_effects(client, doc_repo, ingestion_task):
+    response = _upload(client)
+
+    assert response.status_code == 401
+    assert doc_repo.created == []
+    assert ingestion_task.queued == []
+
+
+def test_upload_with_invalid_token_is_rejected(client, doc_repo):
+    response = _upload(client, token="forged-token")
+
+    assert response.status_code == 401
+    assert doc_repo.created == []
+
+
+def test_upload_by_regular_user_is_forbidden(client, doc_repo, ingestion_task):
+    response = _upload(client, token=MEMBER_TOKEN)
+
+    assert response.status_code == 403
+    assert doc_repo.created == []
+    assert ingestion_task.queued == []
+
+
+def test_role_in_user_metadata_does_not_grant_admin(client, doc_repo):
+    # user_metadata est modifiable par l'utilisateur lui-même via le SDK client :
+    # seul app_metadata (écrit avec la clé service_role) fait foi.
+    response = _upload(client, token=SELF_PROCLAIMED_ADMIN_TOKEN)
+
+    assert response.status_code == 403
+    assert doc_repo.created == []
+
+
+def test_admin_upload_is_saved_and_queued(client, doc_repo, ingestion_task):
+    response = _upload(client, token=ADMIN_TOKEN)
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "queued"
+    assert len(doc_repo.created) == 1
+    assert ingestion_task.queued == ["doc-123"]

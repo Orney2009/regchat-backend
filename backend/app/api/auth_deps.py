@@ -1,5 +1,6 @@
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from app.clients.supabase_client import get_supabase_client
 
 security = HTTPBearer(auto_error=False)
@@ -47,3 +48,22 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
             detail="Token invalide ou expiré",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+ADMIN_ROLE = "admin"
+
+
+def require_admin(user=Depends(get_current_user)):
+    """
+    Exige un utilisateur connecté portant le rôle admin dans `app_metadata`.
+    401 sans token valide, 403 si l'utilisateur n'est pas administrateur.
+    """
+    # Seul app_metadata est fiable : user_metadata est modifiable par
+    # l'utilisateur lui-même depuis le SDK client Supabase.
+    app_metadata = getattr(user, "app_metadata", None) or {}
+    if app_metadata.get("role") != ADMIN_ROLE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Accès réservé aux administrateurs",
+        )
+    return user
