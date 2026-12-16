@@ -92,7 +92,6 @@ class ChatService:
                 content=fallback,
                 confidence_score=0.0,
                 model_used=model_name,
-                isMarkdown=True
             )
             return ChatResponse(
                 answer=fallback,

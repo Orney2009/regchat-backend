@@ -17,7 +17,8 @@ from supabase_auth.types import User, UserResponse
 from app.api import auth_deps
 from app.api.deps import get_document_repo, get_llm
 from app.main import create_app
-from app.repositories import conversation_repo
+from app.repositories import conversation_repo, document_repo, sheet_repo
+from app.repositories.document_repo import DocumentRepository
 
 TOKEN = "alice-token"
 ALICE_ID = "6b1f3c2e-8d4a-4f0e-9a7b-2c5d1e3f4a60"
@@ -25,6 +26,9 @@ BOB_ID = "0e9d8c7b-6a5f-4e3d-8c2b-1a0f9e8d7c6b"
 ALICE_CONVERSATION = "a3c1e5f7-9b2d-4e6f-8a0c-1b3d5f7e9a2c"
 BOB_CONVERSATION = "c7d9e1f3-5a6b-4c8d-a0e2-4f6a8b0c2d4e"
 NOT_FOUND = {"detail": "Conversation introuvable ou vous n'y avez pas accès"}
+ALICE_SHEET = "5e7a9c1b-3d5f-4a7b-9c1d-3e5f7a9b1c3d"
+BOB_SHEET = "9b1d3f5a-7c9e-4b1d-8f3a-5c7e9a1b3d5f"
+SHEET_NOT_FOUND = {"detail": "Fiche introuvable ou vous n'y avez pas accès."}
 
 
 class _FakePostgrest:
@@ -73,7 +77,19 @@ class _FakePostgrest:
         return httpx.Response(200, json=selected)
 
 
+class _FakeBucket:
+    def create_signed_url(self, path, expires_in):
+        return {"signedURL": f"http://storage.test/{path}"}
+
+
+class _FakeStorage:
+    def from_(self, bucket):
+        return _FakeBucket()
+
+
 class _FakeSupabaseClient:
+    storage = _FakeStorage()
+
     def __init__(self, postgrest):
         self._client = SyncPostgrestClient(
             "http://postgrest.test",
@@ -108,9 +124,12 @@ class _FakeSupabaseAuthClient:
 class _FakeDocumentRepo:
     def __init__(self):
         self.searches = []
+        self.found = True
 
     def search_chunks(self, query_embedding, country_id, domain_id, threshold, top_k):
         self.searches.append({"country_id": country_id, "domain_id": domain_id})
+        if not self.found:
+            return []
         return [
             {
                 "chunk_id": "chunk-1",
@@ -147,6 +166,16 @@ def _conversation(conversation_id, user_id, domain_id=None):
     }
 
 
+def _sheet(sheet_id, user_id):
+    return {
+        "id": sheet_id,
+        "user_id": user_id,
+        "title": "Permis de construire",
+        "content_md": "# Permis de construire",
+        "storage_path": f"{sheet_id}.pdf",
+    }
+
+
 @pytest.fixture
 def postgrest():
     return _FakePostgrest(
@@ -160,6 +189,8 @@ def postgrest():
                 _conversation(BOB_CONVERSATION, BOB_ID),
             ],
             "messages": [],
+            "generated_sheets": [_sheet(ALICE_SHEET, ALICE_ID), _sheet(BOB_SHEET, BOB_ID)],
+            "source_documents": [],
         }
     )
 
@@ -172,9 +203,10 @@ def doc_repo():
 @pytest.fixture
 def client(monkeypatch, postgrest, doc_repo):
     monkeypatch.setattr(auth_deps, "get_supabase_client", lambda: _FakeSupabaseAuthClient())
-    monkeypatch.setattr(
-        conversation_repo, "get_supabase_client", lambda: _FakeSupabaseClient(postgrest)
-    )
+    for repo_module in (conversation_repo, sheet_repo, document_repo):
+        monkeypatch.setattr(
+            repo_module, "get_supabase_client", lambda: _FakeSupabaseClient(postgrest)
+        )
     app = create_app()
     app.dependency_overrides[get_document_repo] = lambda: doc_repo
     app.dependency_overrides[get_llm] = lambda: _FakeLLM()
@@ -238,3 +270,38 @@ def test_resumed_conversation_searches_its_stored_country_and_domain(client, doc
 
     assert response.status_code == 200
     assert doc_repo.searches == [{"country_id": "country-ben", "domain_id": "domain-urbanisme"}]
+
+
+def test_question_without_relevant_source_gets_the_fallback_answer(client, doc_repo, postgrest):
+    doc_repo.found = False
+
+    response = _ask(client)
+
+    assert response.status_code == 200
+    assert response.json()["sources"] == []
+    assert response.json()["answer"].startswith("Je ne dispose pas de sources")
+    assert [m["role"] for m in postgrest.tables["messages"]] == ["user", "assistant"]
+
+
+def test_owner_reads_their_sheet(client):
+    response = client.get(f"/api/v1/sheets/{ALICE_SHEET}", headers=_auth())
+
+    assert response.status_code == 200
+    assert response.json()["sheet_id"] == ALICE_SHEET
+
+
+@pytest.mark.parametrize("sheet_id", [BOB_SHEET, str(uuid4())], ids=["foreign", "unknown"])
+def test_unreadable_sheet_is_not_found(client, sheet_id):
+    response = client.get(f"/api/v1/sheets/{sheet_id}", headers=_auth())
+
+    assert response.status_code == 404
+    assert response.json() == SHEET_NOT_FOUND
+
+
+def test_unknown_document_raises_value_error(monkeypatch, postgrest):
+    monkeypatch.setattr(
+        document_repo, "get_supabase_client", lambda: _FakeSupabaseClient(postgrest)
+    )
+
+    with pytest.raises(ValueError, match="introuvable"):
+        DocumentRepository().get_document_by_id(str(uuid4()))

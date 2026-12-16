@@ -71,10 +71,10 @@ class DocumentRepository:
 
     def get_document_by_id(self, document_id: str) -> Dict[str, Any]:
         sb = get_supabase_client()
-        result = sb.table("source_documents").select("*").eq("id", document_id).single().execute()
+        result = sb.table("source_documents").select("*").eq("id", document_id).limit(1).execute()
         if not result.data:
             raise ValueError(f"Document {document_id} introuvable en base.")
-        return result.data
+        return result.data[0]
 
     def mark_document_indexed(self, document_id: str, chunk_count: int) -> None:
         sb = get_supabase_client()
