@@ -96,10 +96,15 @@ class _FakeDocumentRepo:
 class _FakeLLM:
     chat_model = "fake-model"
 
+    def __init__(self):
+        self.calls = []
+
     def embed_query(self, query, dimensions=1536):
+        self.calls.append("embed_query")
         return [0.0] * 3
 
     def generate_content(self, prompt, temperature=0.1, **kwargs):
+        self.calls.append("generate_content")
         return {"text": "Réponse sourcée.", "prompt_tokens": 10, "completion_tokens": 5}
 
 
@@ -109,12 +114,17 @@ def conv_repo():
 
 
 @pytest.fixture
-def client(monkeypatch, conv_repo):
+def llm():
+    return _FakeLLM()
+
+
+@pytest.fixture
+def client(monkeypatch, conv_repo, llm):
     monkeypatch.setattr(auth_deps, "get_supabase_client", lambda: _FakeSupabase())
     app = create_app()
     app.dependency_overrides[get_conversation_repo] = lambda: conv_repo
     app.dependency_overrides[get_document_repo] = lambda: _FakeDocumentRepo()
-    app.dependency_overrides[get_llm] = lambda: _FakeLLM()
+    app.dependency_overrides[get_llm] = lambda: llm
     with TestClient(app) as test_client:
         yield test_client
 
@@ -127,28 +137,29 @@ def _ask(client, conversation_id=None, token=None):
     return client.post(CHAT_URL, headers=headers, json=payload)
 
 
-def test_user_cannot_write_into_another_users_conversation(client, conv_repo):
+def _assert_refused_without_side_effects(response, conv_repo, llm):
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+    assert conv_repo.messages == []
+    assert llm.calls == []
+
+
+def test_user_cannot_write_into_another_users_conversation(client, conv_repo, llm):
     response = _ask(client, ALICE_CONVERSATION, token=BOB_TOKEN)
 
-    assert response.status_code == 404
-    assert response.json() == NOT_FOUND
-    assert conv_repo.messages == []
+    _assert_refused_without_side_effects(response, conv_repo, llm)
 
 
-def test_anonymous_caller_cannot_write_into_a_users_conversation(client, conv_repo):
+def test_anonymous_caller_cannot_write_into_a_users_conversation(client, conv_repo, llm):
     response = _ask(client, ALICE_CONVERSATION)
 
-    assert response.status_code == 404
-    assert response.json() == NOT_FOUND
-    assert conv_repo.messages == []
+    _assert_refused_without_side_effects(response, conv_repo, llm)
 
 
-def test_unknown_conversation_is_reported_like_a_foreign_one(client, conv_repo):
+def test_unknown_conversation_is_reported_like_a_foreign_one(client, conv_repo, llm):
     response = _ask(client, "conv-does-not-exist", token=ALICE_TOKEN)
 
-    assert response.status_code == 404
-    assert response.json() == NOT_FOUND
-    assert conv_repo.messages == []
+    _assert_refused_without_side_effects(response, conv_repo, llm)
 
 
 def test_owner_can_continue_their_conversation(client, conv_repo):
