@@ -1,14 +1,16 @@
 from typing import Optional, List, Dict, Any
 from app.clients.supabase_client import get_supabase_client
 
+# Lectures d'une ligne par `.limit(1)` et non `.single()` : sur zéro ligne, PostgREST
+# répond 406 à `.single()`, ce qui lève une APIError au lieu de renvoyer « rien ».
 class ConversationRepository:
     def get_country_id(self, country_code: str) -> str:
         """Retourne l'UUID du pays depuis son code ISO (ex: 'BEN')."""
         sb = get_supabase_client()
-        result = sb.table("countries").select("id").eq("code", country_code).single().execute()
+        result = sb.table("countries").select("id").eq("code", country_code).limit(1).execute()
         if not result.data:
             raise ValueError(f"Pays '{country_code}' introuvable en base.")
-        return result.data["id"]
+        return result.data[0]["id"]
 
     def get_domain_id(self, country_id: str, domain_slug: str) -> str:
         """Retourne l'UUID du domaine depuis son slug et le pays."""
@@ -18,12 +20,12 @@ class ConversationRepository:
             .select("id")
             .eq("country_id", country_id)
             .eq("slug", domain_slug)
-            .single()
+            .limit(1)
             .execute()
         )
         if not result.data:
             raise ValueError(f"Domaine '{domain_slug}' introuvable pour ce pays.")
-        return result.data["id"]
+        return result.data[0]["id"]
 
     def create_conversation(
         self,
@@ -78,12 +80,10 @@ class ConversationRepository:
         conv_query = sb.table("conversations").select("*").eq("id", conversation_id)
         if user_id:
             conv_query = conv_query.eq("user_id", user_id)
-        conv_result = conv_query.single().execute()
-        
+        conv_result = conv_query.limit(1).execute()
         if not conv_result.data:
             return None
-            
-        conv_data = conv_result.data
+        conv_data = conv_result.data[0]
         
         # Fetch messages
         msg_result = (
