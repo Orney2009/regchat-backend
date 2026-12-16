@@ -1,7 +1,8 @@
-from types import SimpleNamespace
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
+from supabase_auth.types import User, UserResponse
 
 from app.api import auth_deps
 from app.api.deps import get_conversation_repo, get_document_repo
@@ -13,19 +14,22 @@ ADMIN_TOKEN = "admin-token"
 MEMBER_TOKEN = "member-token"
 SELF_PROCLAIMED_ADMIN_TOKEN = "self-proclaimed-admin-token"
 
+
+def _user(user_id, app_metadata, user_metadata):
+    return User(
+        id=user_id,
+        email=f"{user_id}@example.com",
+        aud="authenticated",
+        created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        app_metadata=app_metadata,
+        user_metadata=user_metadata,
+    )
+
+
 USERS_BY_TOKEN = {
-    ADMIN_TOKEN: SimpleNamespace(
-        id="admin-id", email="admin@example.com",
-        app_metadata={"role": "admin"}, user_metadata={},
-    ),
-    MEMBER_TOKEN: SimpleNamespace(
-        id="member-id", email="member@example.com",
-        app_metadata={}, user_metadata={},
-    ),
-    SELF_PROCLAIMED_ADMIN_TOKEN: SimpleNamespace(
-        id="sneaky-id", email="sneaky@example.com",
-        app_metadata={}, user_metadata={"role": "admin"},
-    ),
+    ADMIN_TOKEN: _user("admin", app_metadata={"role": "admin"}, user_metadata={}),
+    MEMBER_TOKEN: _user("member", app_metadata={}, user_metadata={}),
+    SELF_PROCLAIMED_ADMIN_TOKEN: _user("sneaky", app_metadata={}, user_metadata={"role": "admin"}),
 }
 
 
@@ -33,7 +37,7 @@ class _FakeSupabaseAuth:
     def get_user(self, token):
         if token not in USERS_BY_TOKEN:
             raise Exception("invalid JWT")
-        return SimpleNamespace(user=USERS_BY_TOKEN[token])
+        return UserResponse(user=USERS_BY_TOKEN[token])
 
 
 class _FakeSupabase:
