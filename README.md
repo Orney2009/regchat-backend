@@ -7,6 +7,12 @@
 
 Frontend: [regchat-frontend](https://github.com/Orney2009/regchat-frontend)
 
+## Preview / Aperçu
+
+![RegChat answering a building-permit question with cited legal texts](docs/screenshots/chat.jpg)
+
+*Chat interface from [regchat-frontend](https://github.com/Orney2009/regchat-frontend), shown with the sample answer in [`sample_response.md`](sample_response.md). · Interface de chat du frontend, affichée avec la réponse d'exemple du dépôt.*
+
 ## English summary
 
 **Problem.** Construction rules in Bénin are scattered across laws, decrees and orders. Architects, contractors and private owners struggle to know which text applies to their project.
