@@ -133,8 +133,6 @@ def test_upload_by_regular_user_is_forbidden(client, doc_repo, ingestion_task):
 
 
 def test_role_in_user_metadata_does_not_grant_admin(client, doc_repo, ingestion_task):
-    # user_metadata est modifiable par l'utilisateur lui-même via le SDK client :
-    # seul app_metadata (écrit avec la clé service_role) fait foi.
     response = _upload(client, token=SELF_PROCLAIMED_ADMIN_TOKEN)
 
     assert response.status_code == 403
