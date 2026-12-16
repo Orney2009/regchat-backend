@@ -1,11 +1,14 @@
 import traceback
-from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
-from app.repositories.document_repo import DocumentRepository
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+
+from app.api.auth_deps import require_admin
+from app.api.deps import get_conversation_repo, get_document_repo
 from app.repositories.conversation_repo import ConversationRepository
-from app.api.deps import get_document_repo, get_conversation_repo
+from app.repositories.document_repo import DocumentRepository
 from app.workers.ingestion_worker import process_document_ingestion
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 @router.post("/documents/upload", summary="Uploader un document pour indexation")
 async def upload_document(
