@@ -157,3 +157,24 @@ def test_admin_upload_is_saved_and_queued(client, doc_repo, ingestion_task):
     assert len(doc_repo.created) == 1
     assert doc_repo.uploaded == ["doc-123"]
     assert ingestion_task.queued == ["doc-123"]
+
+
+# Lu dans le schéma OpenAPI plutôt que dans app.routes : FastAPI y garde les
+# routeurs inclus sous forme non dépliée, la liste serait vide.
+ADMIN_ROUTES = [
+    (method.upper(), path)
+    for path, operations in create_app().openapi()["paths"].items()
+    if path.startswith("/api/v1/admin")
+    for method in operations
+]
+
+
+def test_admin_routes_are_discovered():
+    assert ("POST", UPLOAD_URL) in ADMIN_ROUTES
+
+
+@pytest.mark.parametrize(("method", "path"), ADMIN_ROUTES)
+def test_every_admin_route_rejects_anonymous_requests(client, method, path):
+    response = client.request(method, path)
+
+    assert response.status_code == 401
