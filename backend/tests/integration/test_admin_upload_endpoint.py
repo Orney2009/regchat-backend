@@ -115,6 +115,7 @@ def test_anonymous_upload_is_rejected_without_side_effects(client, doc_repo, ing
     response = _upload(client)
 
     assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
     _assert_nothing_happened(doc_repo, ingestion_task)
 
 
@@ -122,6 +123,7 @@ def test_upload_with_invalid_token_is_rejected(client, doc_repo, ingestion_task)
     response = _upload(client, token="forged-token")
 
     assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
     _assert_nothing_happened(doc_repo, ingestion_task)
 
 
@@ -129,6 +131,7 @@ def test_upload_by_regular_user_is_forbidden(client, doc_repo, ingestion_task):
     response = _upload(client, token=MEMBER_TOKEN)
 
     assert response.status_code == 403
+    assert response.json() == {"detail": "Accès réservé aux administrateurs"}
     _assert_nothing_happened(doc_repo, ingestion_task)
 
 
