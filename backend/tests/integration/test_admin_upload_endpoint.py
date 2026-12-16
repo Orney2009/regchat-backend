@@ -54,12 +54,14 @@ class _FakeConversationRepo:
 class _RecordingDocumentRepo:
     def __init__(self):
         self.created = []
+        self.uploaded = []
 
     def get_or_create_document(self, **kwargs):
         self.created.append(kwargs)
         return "doc-123"
 
     def upload_pdf_to_storage(self, file_content, document_id, reference_number):
+        self.uploaded.append(document_id)
         return f"{document_id}/{reference_number}.pdf"
 
 
@@ -103,36 +105,40 @@ def _upload(client, token=None):
     )
 
 
+def _assert_nothing_happened(doc_repo, ingestion_task):
+    assert doc_repo.created == []
+    assert doc_repo.uploaded == []
+    assert ingestion_task.queued == []
+
+
 def test_anonymous_upload_is_rejected_without_side_effects(client, doc_repo, ingestion_task):
     response = _upload(client)
 
     assert response.status_code == 401
-    assert doc_repo.created == []
-    assert ingestion_task.queued == []
+    _assert_nothing_happened(doc_repo, ingestion_task)
 
 
-def test_upload_with_invalid_token_is_rejected(client, doc_repo):
+def test_upload_with_invalid_token_is_rejected(client, doc_repo, ingestion_task):
     response = _upload(client, token="forged-token")
 
     assert response.status_code == 401
-    assert doc_repo.created == []
+    _assert_nothing_happened(doc_repo, ingestion_task)
 
 
 def test_upload_by_regular_user_is_forbidden(client, doc_repo, ingestion_task):
     response = _upload(client, token=MEMBER_TOKEN)
 
     assert response.status_code == 403
-    assert doc_repo.created == []
-    assert ingestion_task.queued == []
+    _assert_nothing_happened(doc_repo, ingestion_task)
 
 
-def test_role_in_user_metadata_does_not_grant_admin(client, doc_repo):
+def test_role_in_user_metadata_does_not_grant_admin(client, doc_repo, ingestion_task):
     # user_metadata est modifiable par l'utilisateur lui-même via le SDK client :
     # seul app_metadata (écrit avec la clé service_role) fait foi.
     response = _upload(client, token=SELF_PROCLAIMED_ADMIN_TOKEN)
 
     assert response.status_code == 403
-    assert doc_repo.created == []
+    _assert_nothing_happened(doc_repo, ingestion_task)
 
 
 def test_admin_upload_is_saved_and_queued(client, doc_repo, ingestion_task):
