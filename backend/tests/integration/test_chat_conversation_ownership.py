@@ -185,6 +185,10 @@ def test_user_who_logs_in_mid_chat_keeps_their_anonymous_conversation(client, co
 
     assert response.status_code == 200
     assert response.json()["conversation_id"] == ANONYMOUS_CONVERSATION
+    assert conv_repo.messages == [
+        (ANONYMOUS_CONVERSATION, "user"),
+        (ANONYMOUS_CONVERSATION, "assistant"),
+    ]
 
 
 def test_new_conversation_is_attached_to_the_caller(client, conv_repo):
