@@ -36,7 +36,7 @@ USERS_BY_TOKEN = {
 class _FakeSupabaseAuth:
     def get_user(self, token):
         if token not in USERS_BY_TOKEN:
-            raise Exception("invalid JWT")
+            raise Exception("JWT invalide")
         return UserResponse(user=USERS_BY_TOKEN[token])
 
 
