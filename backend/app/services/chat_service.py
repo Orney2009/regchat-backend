@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import HTTPException
 from app.schemas.chat import ChatRequest, ChatResponse, CitedChunk
 from app.services.rag_service import RAGService
@@ -21,7 +23,7 @@ class ChatService:
         self.rag_service = rag_service
         self.llm = llm
 
-    def _ensure_can_continue(self, conversation_id: str, user_id: str = None) -> None:
+    def _ensure_can_continue(self, conversation_id: str, user_id: Optional[str] = None) -> None:
         conversation = self.conv_repo.find_conversation(conversation_id)
         # Une conversation anonyme reste ouverte à qui détient son identifiant (le
         # frontend le renvoie à chaque message, y compris après une connexion en
@@ -30,7 +32,7 @@ class ChatService:
         if conversation is None or conversation["user_id"] not in (None, user_id):
             raise HTTPException(status_code=404, detail=CONVERSATION_NOT_FOUND)
 
-    def handle_chat(self, req: ChatRequest, user_id: str = None) -> ChatResponse:
+    def handle_chat(self, req: ChatRequest, user_id: Optional[str] = None) -> ChatResponse:
         # 1. Resume or create conversation
         if req.conversation_id:
             conv_id = req.conversation_id
