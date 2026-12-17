@@ -111,7 +111,7 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
   Pour poursuivre une conversation, renvoyer son `conversation_id`. Une conversation liée à un utilisateur ne peut être poursuivie que par lui ; une conversation anonyme reste ouverte à quiconque détient son identifiant (y compris après une connexion en cours de discussion). Une conversation inexistante ou appartenant à quelqu'un d'autre renvoie le même `404` (« Conversation introuvable ou vous n'y avez pas accès »), pour ne pas révéler son existence. Si un token est fourni mais refusé (souvent expiré) et que la conversation n'est pas anonyme, la réponse est `401` (« Session expirée, reconnectez-vous. ») : le client doit rafraîchir la session.
 
 - **`POST /api/v1/admin/documents/upload` : Admin :** *(Rôle administrateur requis)*
-  Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
+  Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web. `doc_type` doit être l'un de `loi`, `decret`, `arrete`, `circulaire`, `norme`, `guide`, `autre` (casse et accents ignorés) ; sinon `422`.
 
 - **`GET /api/v1/regulations/` : Liste des réglementations :**
   Retourne la liste des documents stockés pour un pays (paramètre `country`, par défaut `BEN`) en appliquant une limite de **5 documents les plus récents par `doc_type`**. Chaque élément inclut les champs : `id`, `doc_type`, `domain`, `title`, `description`, `enacted_date`, `url`.
@@ -179,7 +179,7 @@ curl -X POST "http://localhost:8000/api/v1/admin/documents/upload" \
      -F "file=@/chemin/vers/votre_document.pdf" \
      -F "reference_number=Loi-2023-01" \
      -F "title=Code de Construction" \
-     -F "doc_type=Loi" \
+     -F "doc_type=loi" \
      -F "country=BEN" \
      -F "domain=urbanisme" \
      -F "needs_ocr=false"

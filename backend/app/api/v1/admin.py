@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.api.auth_deps import require_admin
 from app.api.deps import get_conversation_repo, get_document_repo
+from app.domain.doc_types import DOC_TYPES, normalize_doc_type
 from app.repositories.conversation_repo import ConversationRepository
 from app.repositories.document_repo import DocumentRepository
 from app.workers.ingestion_worker import process_document_ingestion
@@ -32,6 +33,13 @@ async def upload_document(
     """
     if file.content_type != "application/pdf":
         raise HTTPException(status_code=400, detail="Seuls les fichiers PDF sont acceptés.")
+
+    canonical_doc_type = normalize_doc_type(doc_type)
+    if canonical_doc_type is None:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Type de document inconnu. Valeurs acceptées : {', '.join(DOC_TYPES)}.",
+        )
         
     try:
         # Résolution du pays
@@ -53,7 +61,7 @@ async def upload_document(
         document_id = doc_repo.get_or_create_document(
             reference_number=reference_number,
             title=title,
-            doc_type=doc_type,
+            doc_type=canonical_doc_type,
             country_id=country_id,
             domain_id=domain_id,
             enacted_date=enacted_date,
