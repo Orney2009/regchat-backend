@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import JSONResponse
 
+from app.api.llm_errors import register_llm_error_handlers
 from app.core.config import settings
 from app.core.request_size import MaxBodySizeMiddleware
 
@@ -28,6 +29,8 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    register_llm_error_handlers(app)
 
     @app.get("/health", tags=["System"])
     async def health_check():
