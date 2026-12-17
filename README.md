@@ -113,8 +113,8 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
 - **`POST /api/v1/admin/documents/upload` : Admin :** *(Rôle administrateur requis)*
   Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web. `doc_type` doit être l'un de `loi`, `decret`, `arrete`, `circulaire`, `norme`, `guide`, `autre` (casse et accents ignorés) ; sinon `422`.
 
-- **`GET /api/v1/regulations/` : Liste des réglementations :**
-  Retourne la liste des documents stockés pour un pays (paramètre `country`, par défaut `BEN`) en appliquant une limite de **5 documents les plus récents par `doc_type`**. Chaque élément inclut les champs : `id`, `doc_type`, `domain`, `title`, `description`, `enacted_date`, `url`.
+- **`GET /api/v1/regulations/` : Liste des réglementations :** *(Public, sans authentification)*
+  Retourne la liste des documents stockés pour un pays (paramètre `country`, code à 3 lettres, par défaut `BEN`) en appliquant une limite de **5 documents les plus récents par `doc_type`**. Chaque élément inclut les champs : `id`, `doc_type` (forme canonique : `loi`, `decret`, `arrete`…), `domain` (nom du domaine), `title`, `description` (à défaut, autorité émettrice et référence au Journal officiel), `enacted_date`, `url`. Les textes réglementaires étant publics, l'endpoint signe sans authentification une URL d'une heure vers chaque PDF du bucket privé ; `url` vaut `null` si la signature échoue.
 
 - **`GET /api/v1/conversations/` : Historique utilisateur :** *(Authentification requise)*
   Retourne la liste de toutes les conversations de l'utilisateur connecté, classées par date de création.
