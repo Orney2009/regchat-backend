@@ -114,7 +114,7 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
   Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
 
 - **`GET /api/v1/regulations/` : Liste des réglementations :**
-  Retourne la liste des documents stockés pour un pays (paramètre `country`, par défaut `BEN`) en appliquant une limite de **5 documents les plus récents par `doc_type`**. Chaque élément inclut les champs : `doc_type`, `domain`, `title`, `description`, `enacted_date`, `url`.
+  Retourne la liste des documents stockés pour un pays (paramètre `country`, par défaut `BEN`) en appliquant une limite de **5 documents les plus récents par `doc_type`**. Chaque élément inclut les champs : `id`, `doc_type`, `domain`, `title`, `description`, `enacted_date`, `url`.
 
 - **`GET /api/v1/conversations/` : Historique utilisateur :** *(Authentification requise)*
   Retourne la liste de toutes les conversations de l'utilisateur connecté, classées par date de création.
@@ -199,7 +199,7 @@ curl -X POST "http://localhost:8000/api/v1/chat/" \
 
 ### 4. Lister les réglementations récentes (5 par type de document)
 ```bash
-curl -X GET "http://localhost:8000/api/v1/regulations"
+curl -X GET "http://localhost:8000/api/v1/regulations/"
 ```
 
 ### 5. Lister ses conversations (Utilisateur connecté)
