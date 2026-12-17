@@ -43,21 +43,23 @@ class DocumentRepository:
         if not paths:
             return {}
 
-        sb = get_supabase_client()
-        # Large par choix : un fichier ou un Storage indisponible ne doit pas
-        # priver la page de toute la liste, seulement des liens concernés.
+        bucket = get_supabase_client().storage.from_(settings.STORAGE_BUCKET)
+        # Les exceptions sont attrapées largement : un fichier ou un Storage
+        # indisponible ne doit priver la page que des liens concernés.
         try:
-            signed = sb.storage.from_(settings.STORAGE_BUCKET).create_signed_urls(paths, expires_in)
+            signed = bucket.create_signed_urls(paths, expires_in)
+            return {item["path"]: item["signedURL"] for item in signed}
         except Exception:
-            logger.warning("Échec de la signature des URL de %d documents", len(paths), exc_info=True)
-            return {}
+            # storage3 (2.25) refuse toute la réponse groupée dès qu'un fichier
+            # manque (signedURL nul) : on retombe sur une signature par fichier.
+            logger.warning("Échec de la signature groupée de %d URL, signature une par une", len(paths), exc_info=True)
 
         urls: Dict[str, str] = {}
-        for item in signed:
-            if item.get("error") or not item.get("signedURL"):
-                logger.warning("Échec de la signature de l'URL de %s : %s", item.get("path"), item.get("error"))
-                continue
-            urls[item["path"]] = item["signedURL"]
+        for path in paths:
+            try:
+                urls[path] = bucket.create_signed_url(path, expires_in)["signedURL"]
+            except Exception:
+                logger.warning("Échec de la signature de l'URL de %s", path, exc_info=True)
         return urls
 
     def list_recent_regulations_by_type(self, country_id: str, per_doc_type: int = 5) -> List[Dict[str, Any]]:

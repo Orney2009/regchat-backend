@@ -4,13 +4,16 @@ PostgREST (transport HTTP simulé) et un faux Storage, seules frontières du
 système pour cet endpoint.
 """
 
+import json
 import logging
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 from postgrest import SyncPostgrestClient
-from storage3.utils import StorageException
+from storage3 import SyncStorageClient
+
+from app.core.config import settings
 
 from app.main import create_app
 from app.repositories import conversation_repo, document_repo
@@ -18,6 +21,7 @@ from app.repositories import conversation_repo, document_repo
 BENIN = "11111111-1111-4111-8111-111111111111"
 TOGO = "22222222-2222-4222-8222-222222222222"
 URBANISME = "33333333-3333-4333-8333-333333333333"
+STORAGE_URL = "http://storage.test/storage/v1/"
 
 
 class _FakePostgrest:
@@ -30,6 +34,10 @@ class _FakePostgrest:
         table = request.url.path.rsplit("/", 1)[-1]
         rows = self.tables.get(table, [])
         params = request.url.params
+
+        for column, value in params.multi_items():
+            if column not in ("select", "order", "limit") and not value.startswith(("eq.", "in.(")):
+                raise AssertionError(f"Filtre PostgREST non simulé : {column}={value}")
 
         def matches(row):
             for column, value in params.multi_items():
@@ -51,46 +59,58 @@ class _FakePostgrest:
         return httpx.Response(200, json=selected)
 
 
-class _FakeBucket:
-    """Storage : `missing` simule des fichiers absents, `down` une panne du service."""
+class _FakeStorageApi:
+    """
+    API HTTP de Storage, derrière le vrai client storage3 : sa validation des
+    réponses fait partie du comportement testé. `missing` simule des fichiers
+    absents, `down` une panne du service.
+    """
 
     def __init__(self):
         self.calls = 0
         self.missing = set()
         self.down = False
 
-    def _sign(self, path, expires_in):
+    def _signed(self, bucket, path, expires_in):
+        return f"/object/sign/{bucket}/{path}?token=expires-{expires_in}"
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.calls += 1
+        if self.down:
+            return httpx.Response(
+                503, json={"statusCode": "503", "error": "unavailable", "message": "Service Unavailable"}
+            )
+        body = json.loads(request.content)
+        bucket_and_path = request.url.path.removeprefix("/storage/v1/object/sign/")
+        if "paths" in body:
+            return httpx.Response(
+                200,
+                json=[
+                    {"path": path, "error": "Either the object does not exist or you do not have access to it", "signedURL": None}
+                    if path in self.missing
+                    else {"path": path, "error": None, "signedURL": self._signed(bucket_and_path, path, body["expiresIn"])}
+                    for path in body["paths"]
+                ],
+            )
+        bucket, path = bucket_and_path.split("/", 1)
         if path in self.missing:
-            return {"path": path, "error": "Object not found", "signedURL": None}
-        return {"path": path, "error": None, "signedURL": f"http://storage.test/{path}?expires={expires_in}"}
-
-    def create_signed_url(self, path, expires_in):
-        self.calls += 1
-        if self.down:
-            raise StorageException({"statusCode": 503, "message": "Service Unavailable"})
-        signed = self._sign(path, expires_in)
-        if signed["error"]:
-            raise StorageException({"statusCode": 404, "message": signed["error"]})
-        return {"signedURL": signed["signedURL"]}
-
-    def create_signed_urls(self, paths, expires_in):
-        self.calls += 1
-        if self.down:
-            raise StorageException({"statusCode": 503, "message": "Service Unavailable"})
-        return [self._sign(path, expires_in) for path in paths]
+            return httpx.Response(
+                400, json={"statusCode": "404", "error": "not_found", "message": "Object not found"}
+            )
+        return httpx.Response(200, json={"signedURL": self._signed(bucket, path, body["expiresIn"])})
 
 
-class _FakeStorage:
-    def __init__(self):
-        self.bucket = _FakeBucket()
-
-    def from_(self, bucket):
-        return self.bucket
+def _signed_url(path):
+    return f"{STORAGE_URL}object/sign/{settings.STORAGE_BUCKET}/{path}?token=expires-3600"
 
 
 class _FakeSupabaseClient:
-    def __init__(self, postgrest, storage):
-        self.storage = storage
+    def __init__(self, postgrest, storage_api):
+        self.storage = SyncStorageClient(
+            STORAGE_URL,
+            {},
+            http_client=httpx.Client(transport=httpx.MockTransport(storage_api.handle)),
+        )
         self._client = SyncPostgrestClient(
             "http://postgrest.test",
             http_client=httpx.Client(
@@ -131,7 +151,7 @@ def tables():
 
 @pytest.fixture
 def storage():
-    return _FakeStorage()
+    return _FakeStorageApi()
 
 
 @pytest.fixture
@@ -165,7 +185,7 @@ def test_returns_each_document_with_its_signed_url(client, tables):
             "title": "Loi portant code de l'urbanisme",
             "description": None,
             "enacted_date": "2022-08-10",
-            "url": "http://storage.test/lois/loi-2022-30.pdf?expires=3600",
+            "url": _signed_url("lois/loi-2022-30.pdf"),
         }
     ]
 
@@ -247,23 +267,23 @@ def test_signs_every_url_in_a_single_storage_call(client, tables, storage):
     documents = client.get("/api/v1/regulations/").json()
 
     assert all(doc["url"] for doc in documents)
-    assert storage.bucket.calls == 1
+    assert storage.calls == 1
 
 
 def test_missing_file_is_logged_and_others_keep_their_url(client, tables, storage, caplog):
     tables["source_documents"] += [_document(1), _document(2, storage_path="textes/absent.pdf")]
-    storage.bucket.missing.add("textes/absent.pdf")
+    storage.missing.add("textes/absent.pdf")
 
     with caplog.at_level(logging.WARNING):
         urls = {doc["id"]: doc["url"] for doc in client.get("/api/v1/regulations/").json()}
 
-    assert urls == {"doc-1": "http://storage.test/textes/1.pdf?expires=3600", "doc-2": None}
+    assert urls == {"doc-1": _signed_url("textes/1.pdf"), "doc-2": None}
     assert "textes/absent.pdf" in caplog.text
 
 
 def test_storage_outage_is_logged_and_the_list_still_answers(client, tables, storage, caplog):
     tables["source_documents"].append(_document(1))
-    storage.bucket.down = True
+    storage.down = True
 
     with caplog.at_level(logging.WARNING):
         response = client.get("/api/v1/regulations/")
