@@ -111,7 +111,10 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
   Pour poursuivre une conversation, renvoyer son `conversation_id`. Une conversation liée à un utilisateur ne peut être poursuivie que par lui ; une conversation anonyme reste ouverte à quiconque détient son identifiant (y compris après une connexion en cours de discussion). Une conversation inexistante ou appartenant à quelqu'un d'autre renvoie le même `404` (« Conversation introuvable ou vous n'y avez pas accès »), pour ne pas révéler son existence. Si un token est fourni mais refusé (souvent expiré) et que la conversation n'est pas anonyme, la réponse est `401` (« Session expirée, reconnectez-vous. ») : le client doit rafraîchir la session.
 
 - **`POST /api/v1/admin/documents/upload` : Admin :** *(Rôle administrateur requis)*
-  Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
+  Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web. `doc_type` doit être l'un de `loi`, `decret`, `arrete`, `circulaire`, `norme`, `guide`, `autre` (casse et accents ignorés) ; sinon `422`.
+
+- **`GET /api/v1/regulations/` : Liste des réglementations :** *(Public, sans authentification)*
+  Retourne la liste des documents stockés pour un pays (paramètre `country`, code à 3 lettres, par défaut `BEN`) en appliquant une limite de **5 documents les plus récents par `doc_type`**. Chaque élément inclut les champs : `id`, `doc_type` (forme canonique : `loi`, `decret`, `arrete`…), `domain` (nom du domaine), `title`, `description` (à défaut, autorité émettrice et référence au Journal officiel), `enacted_date`, `url`. Les textes réglementaires étant publics, l'endpoint signe sans authentification une URL d'une heure vers chaque PDF du bucket privé ; `url` vaut `null` si la signature échoue.
 
 - **`GET /api/v1/conversations/` : Historique utilisateur :** *(Authentification requise)*
   Retourne la liste de toutes les conversations de l'utilisateur connecté, classées par date de création.
@@ -176,7 +179,7 @@ curl -X POST "http://localhost:8000/api/v1/admin/documents/upload" \
      -F "file=@/chemin/vers/votre_document.pdf" \
      -F "reference_number=Loi-2023-01" \
      -F "title=Code de Construction" \
-     -F "doc_type=Loi" \
+     -F "doc_type=loi" \
      -F "country=BEN" \
      -F "domain=urbanisme" \
      -F "needs_ocr=false"
@@ -194,19 +197,24 @@ curl -X POST "http://localhost:8000/api/v1/chat/" \
      }'
 ```
 
-### 4. Lister ses conversations (Utilisateur connecté)
+### 4. Lister les réglementations récentes (5 par type de document)
+```bash
+curl -X GET "http://localhost:8000/api/v1/regulations/"
+```
+
+### 5. Lister ses conversations (Utilisateur connecté)
 ```bash
 curl -X GET "http://localhost:8000/api/v1/conversations/" \
      -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE"
 ```
 
-### 5. Recharger une conversation et ses messages
+### 6. Recharger une conversation et ses messages
 ```bash
 curl -X GET "http://localhost:8000/api/v1/conversations/{conversation_id}" \
      -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE"
 ```
 
-### 6. Générer une fiche synthétique PDF (anonyme)
+### 7. Générer une fiche synthétique PDF (anonyme)
 ```bash
 curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
      -H "Content-Type: application/json" \
@@ -217,7 +225,7 @@ curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
      }'
 ```
 
-### 7. Générer une fiche personnalisée avec paramètres projet (connecté)
+### 8. Générer une fiche personnalisée avec paramètres projet (connecté)
 ```bash
 curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
      -H "Content-Type: application/json" \

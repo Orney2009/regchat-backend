@@ -1,9 +1,123 @@
+import logging
+from collections import defaultdict
 from typing import Optional, List, Dict, Any
-import os
+from pydantic import ValidationError
+
 from app.clients.supabase_client import get_supabase_client
 from app.core.config import settings
+from app.domain.doc_types import DEFAULT_DOC_TYPE, normalize_doc_type
+
+logger = logging.getLogger(__name__)
+
 
 class DocumentRepository:
+    @staticmethod
+    def _rank_recent_by_doc_type(documents: List[Dict[str, Any]], per_doc_type: int) -> List[Dict[str, Any]]:
+        sorted_docs = sorted(
+            documents,
+            key=lambda item: (item.get("enacted_date") or "", item.get("created_at") or ""),
+            reverse=True,
+        )
+
+        counters: Dict[str, int] = defaultdict(int)
+        selected: List[Dict[str, Any]] = []
+
+        for doc in sorted_docs:
+            doc_type = doc["doc_type"]
+            if counters[doc_type] >= per_doc_type:
+                continue
+            counters[doc_type] += 1
+            selected.append(doc)
+
+        return selected
+
+    @staticmethod
+    def _describe(metadata: Dict[str, Any]) -> Optional[str]:
+        if metadata.get("description"):
+            return metadata["description"]
+        # Aucune ingestion n'écrit encore de description : l'autorité émettrice
+        # et la référence au Journal officiel sont ce qui situe le mieux un texte.
+        details = [metadata.get(key) for key in ("issuing_authority", "official_gazette")]
+        return " · ".join(detail for detail in details if detail) or None
+
+    def _sign_document_urls(self, storage_paths: List[str], expires_in: int = 3600) -> Dict[str, str]:
+        paths = sorted({path for path in storage_paths if path})
+        if not paths:
+            return {}
+
+        bucket = get_supabase_client().storage.from_(settings.STORAGE_BUCKET)
+        # Les exceptions sont attrapées largement : un fichier ou un Storage
+        # indisponible ne doit priver la page que des liens concernés.
+        try:
+            signed = bucket.create_signed_urls(paths, expires_in)
+            return {item["path"]: item["signedURL"] for item in signed}
+        except ValidationError:
+            # storage3 (2.25) refuse toute la réponse groupée dès qu'un fichier
+            # manque (signedURL nul) : on retombe sur une signature par fichier.
+            logger.warning("Fichier manquant parmi %d documents, signature une par une", len(paths))
+        except Exception:
+            # Storage injoignable ou en erreur : réessayer fichier par fichier
+            # ne ferait qu'ajouter un délai d'attente par document.
+            logger.warning("Échec de la signature des URL de %d documents", len(paths), exc_info=True)
+            return {}
+
+        urls: Dict[str, str] = {}
+        for path in paths:
+            try:
+                urls[path] = bucket.create_signed_url(path, expires_in)["signedURL"]
+            except Exception:
+                logger.warning("Échec de la signature de l'URL de %s", path, exc_info=True)
+        return urls
+
+    def list_recent_regulations_by_type(self, country_id: str, per_doc_type: int = 5) -> List[Dict[str, Any]]:
+        sb = get_supabase_client()
+
+        result = (
+            sb.table("source_documents")
+            .select("id,doc_type,title,enacted_date,storage_path,domain_id,raw_metadata,created_at")
+            .eq("country_id", country_id)
+            .order("enacted_date", desc=True)
+            .execute()
+        )
+        documents = [
+            {**doc, "doc_type": normalize_doc_type(doc.get("doc_type")) or DEFAULT_DOC_TYPE}
+            for doc in result.data or []
+        ]
+
+        domain_ids = {doc.get("domain_id") for doc in documents if doc.get("domain_id")}
+        domain_by_id: Dict[str, str] = {}
+        if domain_ids:
+            domain_result = (
+                sb.table("regulatory_domains")
+                .select("id,slug,name")
+                .in_("id", list(domain_ids))
+                .execute()
+            )
+            domain_by_id = {
+                row["id"]: row.get("name") or row.get("slug")
+                for row in (domain_result.data or [])
+            }
+
+        ranked = self._rank_recent_by_doc_type(documents=documents, per_doc_type=per_doc_type)
+        urls = self._sign_document_urls([doc.get("storage_path") for doc in ranked])
+
+        output: List[Dict[str, Any]] = []
+        for doc in ranked:
+            metadata = doc.get("raw_metadata") if isinstance(doc.get("raw_metadata"), dict) else {}
+            output.append(
+                {
+                    "id": doc.get("id"),
+                    "doc_type": doc["doc_type"],
+                    "domain": domain_by_id.get(doc.get("domain_id")),
+                    "title": doc.get("title") or "",
+                    "description": self._describe(metadata),
+                    "enacted_date": doc.get("enacted_date"),
+                    "url": urls.get(doc.get("storage_path")),
+                }
+            )
+
+        return output
+
     def get_or_create_document(
         self,
         reference_number: str,

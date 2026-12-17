@@ -98,13 +98,13 @@ def client(monkeypatch, doc_repo, ingestion_task):
         yield test_client
 
 
-def _upload(client, token=None):
+def _upload(client, token=None, doc_type="Loi"):
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     return client.post(
         UPLOAD_URL,
         headers=headers,
         files={"file": ("loi.pdf", b"%PDF-1.4 fake", "application/pdf")},
-        data={"reference_number": "Loi-2023-01", "title": "Code", "doc_type": "Loi"},
+        data={"reference_number": "Loi-2023-01", "title": "Code", "doc_type": doc_type},
     )
 
 
@@ -159,6 +159,21 @@ def test_admin_upload_is_saved_and_queued(client, doc_repo, ingestion_task):
     assert len(doc_repo.created) == 1
     assert doc_repo.uploaded == ["doc-123"]
     assert ingestion_task.queued == ["doc-123"]
+
+
+def test_document_type_is_stored_as_the_site_filters_it(client, doc_repo):
+    response = _upload(client, token=ADMIN_TOKEN, doc_type="Arrêté")
+
+    assert response.status_code == 200
+    assert doc_repo.created[0]["doc_type"] == "arrete"
+
+
+def test_unknown_document_type_is_rejected_without_side_effects(client, doc_repo, ingestion_task):
+    response = _upload(client, token=ADMIN_TOKEN, doc_type="Ordonnance")
+
+    assert response.status_code == 422
+    assert "loi, decret, arrete" in response.json()["detail"]
+    _assert_nothing_happened(doc_repo, ingestion_task)
 
 
 # Lu dans le schéma OpenAPI plutôt que dans app.routes : FastAPI y garde les
