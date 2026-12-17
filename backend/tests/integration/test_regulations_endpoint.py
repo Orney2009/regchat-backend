@@ -197,3 +197,29 @@ def test_document_without_file_has_no_url(client, tables):
     tables["source_documents"].append(_document(1, storage_path=None))
 
     assert client.get("/api/v1/regulations/").json()[0]["url"] is None
+
+
+def test_document_types_use_the_values_the_site_filters_on(client, tables):
+    tables["source_documents"] += [
+        _document(1, doc_type="Arrêté"),
+        _document(2, doc_type=" Décret "),
+        _document(3, doc_type="Ordonnance"),
+        _document(4, doc_type=None),
+    ]
+
+    types = {doc["id"]: doc["doc_type"] for doc in client.get("/api/v1/regulations/").json()}
+
+    assert types == {"doc-1": "arrete", "doc-2": "decret", "doc-3": "autre", "doc-4": "autre"}
+
+
+def test_differently_written_types_share_one_limit_of_five(client, tables):
+    tables["source_documents"] += [
+        _document(f"maj-{day}", doc_type="Loi", enacted_date=f"2024-02-{day:02d}") for day in range(1, 4)
+    ]
+    tables["source_documents"] += [
+        _document(f"min-{day}", doc_type="loi", enacted_date=f"2024-01-{day:02d}") for day in range(1, 4)
+    ]
+
+    ids = [doc["id"] for doc in client.get("/api/v1/regulations/").json()]
+
+    assert ids == ["doc-maj-3", "doc-maj-2", "doc-maj-1", "doc-min-3", "doc-min-2"]

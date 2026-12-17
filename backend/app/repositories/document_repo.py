@@ -2,6 +2,7 @@ from collections import defaultdict
 from typing import Optional, List, Dict, Any
 from app.clients.supabase_client import get_supabase_client
 from app.core.config import settings
+from app.domain.doc_types import DEFAULT_DOC_TYPE, normalize_doc_type
 
 class DocumentRepository:
     @staticmethod
@@ -16,7 +17,7 @@ class DocumentRepository:
         selected: List[Dict[str, Any]] = []
 
         for doc in sorted_docs:
-            doc_type = doc.get("doc_type") or "Inconnu"
+            doc_type = doc["doc_type"]
             if counters[doc_type] >= per_doc_type:
                 continue
             counters[doc_type] += 1
@@ -48,7 +49,10 @@ class DocumentRepository:
             .order("enacted_date", desc=True)
             .execute()
         )
-        documents = result.data or []
+        documents = [
+            {**doc, "doc_type": normalize_doc_type(doc.get("doc_type")) or DEFAULT_DOC_TYPE}
+            for doc in result.data or []
+        ]
 
         domain_ids = {doc.get("domain_id") for doc in documents if doc.get("domain_id")}
         domain_by_id: Dict[str, str] = {}
@@ -72,7 +76,7 @@ class DocumentRepository:
             output.append(
                 {
                     "id": doc.get("id"),
-                    "doc_type": doc.get("doc_type") or "Inconnu",
+                    "doc_type": doc["doc_type"],
                     "domain": domain_by_id.get(doc.get("domain_id")),
                     "title": doc.get("title") or "",
                     "description": metadata.get("description"),
