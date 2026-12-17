@@ -29,6 +29,15 @@ class DocumentRepository:
 
         return selected
 
+    @staticmethod
+    def _describe(metadata: Dict[str, Any]) -> Optional[str]:
+        if metadata.get("description"):
+            return metadata["description"]
+        # Aucune ingestion n'écrit encore de description : l'autorité émettrice
+        # et la référence au Journal officiel sont ce qui situe le mieux un texte.
+        details = [metadata.get(key) for key in ("issuing_authority", "official_gazette")]
+        return " · ".join(detail for detail in details if detail) or None
+
     def _sign_document_urls(self, storage_paths: List[str], expires_in: int = 3600) -> Dict[str, str]:
         paths = sorted({path for path in storage_paths if path})
         if not paths:
@@ -92,7 +101,7 @@ class DocumentRepository:
                     "doc_type": doc["doc_type"],
                     "domain": domain_by_id.get(doc.get("domain_id")),
                     "title": doc.get("title") or "",
-                    "description": metadata.get("description"),
+                    "description": self._describe(metadata),
                     "enacted_date": doc.get("enacted_date"),
                     "url": urls.get(doc.get("storage_path")),
                 }

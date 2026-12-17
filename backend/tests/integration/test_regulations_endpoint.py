@@ -277,3 +277,25 @@ def test_domain_is_shown_by_its_name(client, tables):
     tables["source_documents"].append(_document(1, domain_id=URBANISME))
 
     assert client.get("/api/v1/regulations/").json()[0]["domain"] == "Urbanisme"
+
+
+def test_description_falls_back_on_the_publication_details(client, tables):
+    tables["source_documents"] += [
+        _document(1, enacted_date="2024-03-01", raw_metadata={"description": "Résumé du texte"}),
+        _document(
+            2,
+            enacted_date="2024-02-01",
+            raw_metadata={"issuing_authority": "Ministère du Cadre de Vie", "official_gazette": "JO n° 12 de 2024"},
+        ),
+        _document(3, enacted_date="2024-01-01", raw_metadata={"official_gazette": "JO n° 3 de 2023"}),
+        _document(4, enacted_date="2023-12-01", raw_metadata={}),
+    ]
+
+    descriptions = {doc["id"]: doc["description"] for doc in client.get("/api/v1/regulations/").json()}
+
+    assert descriptions == {
+        "doc-1": "Résumé du texte",
+        "doc-2": "Ministère du Cadre de Vie · JO n° 12 de 2024",
+        "doc-3": "JO n° 3 de 2023",
+        "doc-4": None,
+    }
