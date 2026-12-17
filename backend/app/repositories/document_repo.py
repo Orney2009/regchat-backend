@@ -1,8 +1,12 @@
+import logging
 from collections import defaultdict
 from typing import Optional, List, Dict, Any
 from app.clients.supabase_client import get_supabase_client
 from app.core.config import settings
 from app.domain.doc_types import DEFAULT_DOC_TYPE, normalize_doc_type
+
+logger = logging.getLogger(__name__)
+
 
 class DocumentRepository:
     @staticmethod
@@ -25,19 +29,27 @@ class DocumentRepository:
 
         return selected
 
-    def _build_document_signed_url(self, storage_path: Optional[str], expires_in: int = 3600) -> Optional[str]:
-        if not storage_path:
-            return None
+    def _sign_document_urls(self, storage_paths: List[str], expires_in: int = 3600) -> Dict[str, str]:
+        paths = sorted({path for path in storage_paths if path})
+        if not paths:
+            return {}
 
         sb = get_supabase_client()
+        # Large par choix : un fichier ou un Storage indisponible ne doit pas
+        # priver la page de toute la liste, seulement des liens concernés.
         try:
-            result = sb.storage.from_(settings.STORAGE_BUCKET).create_signed_url(
-                path=storage_path,
-                expires_in=expires_in,
-            )
-            return result.get("signedURL")
+            signed = sb.storage.from_(settings.STORAGE_BUCKET).create_signed_urls(paths, expires_in)
         except Exception:
-            return None
+            logger.warning("Échec de la signature des URL de %d documents", len(paths), exc_info=True)
+            return {}
+
+        urls: Dict[str, str] = {}
+        for item in signed:
+            if item.get("error") or not item.get("signedURL"):
+                logger.warning("Échec de la signature de l'URL de %s : %s", item.get("path"), item.get("error"))
+                continue
+            urls[item["path"]] = item["signedURL"]
+        return urls
 
     def list_recent_regulations_by_type(self, country_id: str, per_doc_type: int = 5) -> List[Dict[str, Any]]:
         sb = get_supabase_client()
@@ -69,6 +81,7 @@ class DocumentRepository:
             }
 
         ranked = self._rank_recent_by_doc_type(documents=documents, per_doc_type=per_doc_type)
+        urls = self._sign_document_urls([doc.get("storage_path") for doc in ranked])
 
         output: List[Dict[str, Any]] = []
         for doc in ranked:
@@ -81,7 +94,7 @@ class DocumentRepository:
                     "title": doc.get("title") or "",
                     "description": metadata.get("description"),
                     "enacted_date": doc.get("enacted_date"),
-                    "url": self._build_document_signed_url(doc.get("storage_path")),
+                    "url": urls.get(doc.get("storage_path")),
                 }
             )
 
