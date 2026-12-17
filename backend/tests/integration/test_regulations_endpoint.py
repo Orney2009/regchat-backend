@@ -279,18 +279,23 @@ def test_missing_file_is_logged_and_others_keep_their_url(client, tables, storag
 
     assert urls == {"doc-1": _signed_url("textes/1.pdf"), "doc-2": None}
     assert "textes/absent.pdf" in caplog.text
+    # Un appel groupé refusé, puis un par fichier.
+    assert storage.calls == 3
 
 
 def test_storage_outage_is_logged_and_the_list_still_answers(client, tables, storage, caplog):
     tables["source_documents"].append(_document(1))
+    tables["source_documents"] += [_document(2), _document(3)]
     storage.down = True
 
     with caplog.at_level(logging.WARNING):
         response = client.get("/api/v1/regulations/")
 
     assert response.status_code == 200
-    assert response.json()[0]["url"] is None
+    assert [doc["url"] for doc in response.json()] == [None, None, None]
     assert "signature" in caplog.text.lower()
+    # En panne, réessayer fichier par fichier ne ferait qu'attendre N délais de plus.
+    assert storage.calls == 1
 
 
 def test_domain_is_shown_by_its_name(client, tables):

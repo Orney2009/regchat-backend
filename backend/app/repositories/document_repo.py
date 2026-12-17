@@ -1,6 +1,8 @@
 import logging
 from collections import defaultdict
 from typing import Optional, List, Dict, Any
+from pydantic import ValidationError
+
 from app.clients.supabase_client import get_supabase_client
 from app.core.config import settings
 from app.domain.doc_types import DEFAULT_DOC_TYPE, normalize_doc_type
@@ -49,10 +51,15 @@ class DocumentRepository:
         try:
             signed = bucket.create_signed_urls(paths, expires_in)
             return {item["path"]: item["signedURL"] for item in signed}
-        except Exception:
+        except ValidationError:
             # storage3 (2.25) refuse toute la réponse groupée dès qu'un fichier
             # manque (signedURL nul) : on retombe sur une signature par fichier.
-            logger.warning("Échec de la signature groupée de %d URL, signature une par une", len(paths), exc_info=True)
+            logger.warning("Fichier manquant parmi %d documents, signature une par une", len(paths))
+        except Exception:
+            # Storage injoignable ou en erreur : réessayer fichier par fichier
+            # ne ferait qu'ajouter un délai d'attente par document.
+            logger.warning("Échec de la signature des URL de %d documents", len(paths), exc_info=True)
+            return {}
 
         urls: Dict[str, str] = {}
         for path in paths:
