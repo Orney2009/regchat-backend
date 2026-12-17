@@ -16,6 +16,12 @@ def list_regulations(
     doc_repo: DocumentRepository = Depends(get_document_repo),
     conv_repo: ConversationRepository = Depends(get_conversation_repo),
 ) -> List[RegulationItem]:
+    """
+    Liste publique des textes réglementaires d'un pays : les 5 plus récents de
+    chaque type de document (`loi`, `decret`, `arrete`…). `url` est un lien
+    signé d'une heure vers le PDF, ou `null` si le fichier n'a pas pu être signé.
+    Pays inconnu : 400.
+    """
     try:
         country_id = conv_repo.get_country_id(country.upper())
     except ValueError as exc:
