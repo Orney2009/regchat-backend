@@ -161,7 +161,7 @@ def test_returns_each_document_with_its_signed_url(client, tables):
         {
             "id": "doc-1",
             "doc_type": "loi",
-            "domain": "urbanisme",
+            "domain": "Urbanisme",
             "title": "Loi portant code de l'urbanisme",
             "description": None,
             "enacted_date": "2022-08-10",
@@ -271,3 +271,9 @@ def test_storage_outage_is_logged_and_the_list_still_answers(client, tables, sto
     assert response.status_code == 200
     assert response.json()[0]["url"] is None
     assert "signature" in caplog.text.lower()
+
+
+def test_domain_is_shown_by_its_name(client, tables):
+    tables["source_documents"].append(_document(1, domain_id=URBANISME))
+
+    assert client.get("/api/v1/regulations/").json()[0]["domain"] == "Urbanisme"

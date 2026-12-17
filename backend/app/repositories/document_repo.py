@@ -76,7 +76,7 @@ class DocumentRepository:
                 .execute()
             )
             domain_by_id = {
-                row["id"]: row.get("slug") or row.get("name")
+                row["id"]: row.get("name") or row.get("slug")
                 for row in (domain_result.data or [])
             }
 
