@@ -299,3 +299,10 @@ def test_description_falls_back_on_the_publication_details(client, tables):
         "doc-3": "JO n° 3 de 2023",
         "doc-4": None,
     }
+
+
+@pytest.mark.parametrize("country", ["", "BENIN", "B3N", "BEN'--"])
+def test_malformed_country_code_is_rejected(client, country):
+    response = client.get("/api/v1/regulations/", params={"country": country})
+
+    assert response.status_code == 422
