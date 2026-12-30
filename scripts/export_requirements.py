@@ -15,8 +15,9 @@ DEFAULT_OUTPUT = REPO_ROOT / "requirements.txt"
 HEADER = """\
 # Fichier généré depuis backend/uv.lock par `make requirements` : ne pas modifier.
 #
-# Les versions se changent dans backend/pyproject.toml (puis `uv lock` dans
-# backend/), y compris pour une alerte Dependabot ouverte sur ce fichier.
+# Les versions se changent dans backend/, y compris pour une alerte Dependabot
+# ouverte sur ce fichier : borne dans pyproject.toml puis `uv lock` pour une
+# dépendance directe, `uv lock --upgrade-package <nom>` pour une indirecte.
 # Installation des scripts d'ingestion : pip install -r requirements.txt
 """
 
