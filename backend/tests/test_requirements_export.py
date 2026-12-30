@@ -63,7 +63,9 @@ def test_generated_file_pins_the_locked_versions_and_passes_check(tmp_path):
     assert generated.returncode == 0, generated.stderr
     assert checked.returncode == 0, checked.stderr
     content = output.read_text()
-    assert content.startswith("# Fichier généré")
+    lines = content.splitlines()
+    header = lines[: next(i for i, line in enumerate(lines) if not line.startswith("#"))]
+    assert any("make requirements" in line for line in header)
     for name in ("pypdf", "google-genai", "supabase"):
         assert f"\n{name}=={locked_version(name)}" in content
     assert not any(line.startswith("-e") for line in content.splitlines())
