@@ -62,7 +62,7 @@ def test_generated_file_pins_the_locked_versions_and_passes_check(tmp_path):
 
     assert generated.returncode == 0, generated.stderr
     assert checked.returncode == 0, checked.stderr
-    content = output.read_text()
+    content = output.read_text(encoding="utf-8")
     lines = content.splitlines()
     header = lines[: next(i for i, line in enumerate(lines) if not line.startswith("#"))]
     assert any("make requirements" in line for line in header)
