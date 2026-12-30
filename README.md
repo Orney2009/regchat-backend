@@ -97,6 +97,7 @@ Les scripts en ligne de commande de la racine (`ingest.py`, `extractor.py`, `chu
   - dépendance indirecte (urllib3, certifi, cryptography…, absente de `pyproject.toml`) : `uv lock --upgrade-package <nom>`.
 
   Lancer ensuite `make requirements` à la racine et committer `backend/pyproject.toml` s'il a changé, `backend/uv.lock` et `requirements.txt`.
+- Dependabot surveille `backend/uv.lock` (`.github/dependabot.yml`) : ses PR arrivent sur le lock. Une PR qu'il ouvrirait encore sur `requirements.txt` se ferme, et la montée de version se refait par le circuit ci-dessus.
 - `make requirements-check` (et le test `backend/tests/test_requirements_export.py`) échoue si `requirements.txt` ne correspond plus au lock.
 
 ---
