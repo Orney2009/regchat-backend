@@ -9,9 +9,11 @@ Frontend: [regchat-frontend](https://github.com/Orney2009/regchat-frontend)
 
 ## Preview / Aperçu
 
-![RegChat answering a building-permit question with cited legal texts](docs/screenshots/chat.jpg)
+![Chat screen: a guest asks which documents are needed for a building permit in Cotonou, and RegChat lists the required documents, citing articles of Beninese interministerial order 2024-0174](docs/screenshots/chat.jpg)
 
-*Chat interface from [regchat-frontend](https://github.com/Orney2009/regchat-frontend), shown with the sample answer in [`sample_response.md`](sample_response.md). · Interface de chat du frontend, affichée avec la réponse d'exemple du dépôt.*
+*A real answer from this API, shown in the [regchat-frontend](https://github.com/Orney2009/regchat-frontend) chat, with the cited legal articles. · Une vraie réponse de cette API, affichée dans le chat du frontend, avec les articles de loi cités.*
+
+*Screens captured from a local instance. · Captures réalisées sur une instance locale.*
 
 ## English summary
 
