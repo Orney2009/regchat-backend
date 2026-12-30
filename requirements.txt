@@ -1,32 +1,108 @@
-# Installer avec : pip install -r requirements.txt
+# Fichier généré depuis backend/uv.lock par `make requirements` : ne pas modifier.
 #
-# Dépendances des scripts d'ingestion en ligne de commande de la racine
-# (ingest.py, extractor.py, chunker.py…). L'API de backend/ a les siennes
-# dans backend/pyproject.toml et backend/uv.lock. Rien ne relie les deux
-# fichiers : une montée de version de sécurité se fait dans les deux.
-
-# Supabase
-supabase==2.10.0
-
-# Google Gemini API
-google-genai==0.7.0
-
-# Traitement PDF
-pypdf==7.2.0
-pdfplumber==0.11.9
-pytesseract==0.3.13      # OCR pour les PDFs scannés
-Pillow==13.0.0           # Requis par pytesseract, pdf2image et pdfplumber
-pdf2image==1.17.0        # Conversion PDF → images pour OCR
-
-# Découpage en chunks
+# Les versions se changent dans backend/, y compris pour une alerte Dependabot
+# ouverte sur ce fichier : borne dans pyproject.toml puis `uv lock` pour une
+# dépendance directe, `uv lock --upgrade-package <nom>` pour une indirecte.
+# Installation des scripts d'ingestion (Python 3.11 ou plus, comme backend/) :
+# pip install -r requirements.txt
+amqp==5.3.1
+annotated-doc==0.0.4
+annotated-types==0.7.0
+anthropic==0.97.0
+anyio==4.14.2
+async-timeout==5.0.1 ; python_full_version < '3.11.3'
+billiard==4.2.4
+celery==5.6.3
+certifi==2026.11.20
+cffi==2.0.0 ; platform_python_implementation != 'PyPy'
+charset-normalizer==3.4.7
+click==8.3.3
+click-didyoumean==0.3.1
+click-plugins==1.1.1.2
+click-repl==0.3.0
+colorama==0.4.6 ; sys_platform == 'win32'
+cryptography==50.0.2
+deprecation==2.1.0
+distro==1.9.0
+docstring-parser==0.18.0
+fastapi==0.163.2
+google-auth==2.49.2
+google-genai==1.73.1
+h11==0.16.0
+h2==4.4.1
+hpack==4.2.0
+httpcore==1.0.9
+httptools==0.7.1
+httpx==0.28.1
+hyperframe==6.1.0
+idna==3.22
+jiter==0.14.0
+jsonpatch==1.33
+jsonpointer==3.1.1
+kombu==5.6.2
+langchain-core==1.3.3
+langchain-protocol==0.0.13
 langchain-text-splitters==1.1.2
-langchain-core==1.3.3    # Tiré par langchain-text-splitters, épinglé pour une installation reproductible
-tiktoken==0.8.0          # Comptage de tokens OpenAI
-
-# Utilitaires
+langsmith==0.8.18
+markdown-it-py==4.0.0
+mdurl==0.1.2
+multidict==6.9.1
+openai==2.33.0
+opentelemetry-api==1.46.1
+orjson==3.13.0 ; platform_python_implementation != 'PyPy'
+packaging==26.2
+pdf2image==1.17.0
+pdfminer-six==20251230
+pdfplumber==0.11.9
+pillow==13.0.0
+postgrest==2.25.1
+prompt-toolkit==3.0.52
+propcache==0.4.1
+pyasn1==0.6.5
+pyasn1-modules==0.4.2
+pycparser==3.0 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+pydantic==2.13.3
+pydantic-core==2.46.3
+pydantic-settings==2.16.4
+pygments==2.20.0
+pyjwt==2.15.1
+pypdf==7.2.0
+pypdfium2==5.7.1
+pytesseract==0.3.13
+python-dateutil==2.9.0.post0
 python-dotenv==1.2.2
-rich==13.9.4             # Affichage console coloré
-tenacity==9.0.0          # Retry automatique sur les appels API
-tqdm==4.67.1             # Barres de progression
-httpx==0.26.0
-reportlab==4.2.5
+python-multipart==0.0.34
+pyyaml==6.0.3
+realtime==2.25.1
+redis==7.4.0
+regex==2026.4.4
+reportlab==4.4.10
+requests==2.33.1
+requests-toolbelt==1.0.0
+rich==15.0.0
+six==1.17.0
+sniffio==1.3.1
+starlette==1.3.1
+storage3==2.25.1
+strenum==0.4.15
+supabase==2.25.1
+supabase-auth==2.25.1
+supabase-functions==2.25.1
+tenacity==9.1.4
+tiktoken==0.8.0
+tqdm==4.67.3
+typing-extensions==4.15.0
+typing-inspection==0.4.2
+tzdata==2026.2
+tzlocal==5.3.1
+urllib3==2.8.1
+uuid-utils==0.14.1
+uvicorn==0.46.0
+uvloop==0.22.1 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
+vine==5.1.0
+watchfiles==1.1.1
+wcwidth==0.6.0
+websockets==15.0.1
+xxhash==3.7.0
+yarl==1.23.0
+zstandard==0.25.0
