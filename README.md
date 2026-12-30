@@ -88,6 +88,13 @@ Pour exécuter le projet localement, accédez au dossier `backend/` et suivez ce
      celery -A app.workers.tasks worker --loglevel=info
      ```
 
+### Dépendances des scripts d'ingestion de la racine
+
+Les scripts en ligne de commande de la racine (`ingest.py`, `extractor.py`, `chunker.py`, `db.py`, `embedder.py`…) utilisent les mêmes versions que l'API : `backend/pyproject.toml` et `backend/uv.lock` sont la seule source. `requirements.txt` en est une copie générée, pour installer les scripts avec `pip install -r requirements.txt`.
+
+- Pour changer une version (y compris après une alerte Dependabot sur `requirements.txt`) : modifier `backend/pyproject.toml`, lancer `uv lock` dans `backend/`, puis `make requirements` à la racine, et committer les trois fichiers.
+- `make requirements-check` (et le test `backend/tests/test_requirements_export.py`) échoue si `requirements.txt` ne correspond plus au lock.
+
 ---
 
 ## 📥 Processus d'indexation d'un document

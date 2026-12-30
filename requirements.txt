@@ -1,32 +1,325 @@
-# Installer avec : pip install -r requirements.txt
+# Fichier généré depuis backend/uv.lock par `make requirements` : ne pas modifier.
 #
-# Dépendances des scripts d'ingestion en ligne de commande de la racine
-# (ingest.py, extractor.py, chunker.py…). L'API de backend/ a les siennes
-# dans backend/pyproject.toml et backend/uv.lock. Rien ne relie les deux
-# fichiers : une montée de version de sécurité se fait dans les deux.
-
-# Supabase
-supabase==2.10.0
-
-# Google Gemini API
-google-genai==0.7.0
-
-# Traitement PDF
-pypdf==7.2.0
-pdfplumber==0.11.9
-pytesseract==0.3.13      # OCR pour les PDFs scannés
-Pillow==13.0.0           # Requis par pytesseract, pdf2image et pdfplumber
-pdf2image==1.17.0        # Conversion PDF → images pour OCR
-
-# Découpage en chunks
+# Les versions se changent dans backend/pyproject.toml (puis `uv lock` dans
+# backend/), y compris pour une alerte Dependabot ouverte sur ce fichier.
+# Installation des scripts d'ingestion : pip install -r requirements.txt
+amqp==5.3.1
+    # via kombu
+annotated-doc==0.0.4
+    # via fastapi
+annotated-types==0.7.0
+    # via pydantic
+anthropic==0.97.0
+    # via regchat-backend
+anyio==4.14.2
+    # via
+    #   anthropic
+    #   fastapi
+    #   google-genai
+    #   httpx
+    #   openai
+    #   starlette
+    #   watchfiles
+async-timeout==5.0.1 ; python_full_version < '3.11.3'
+    # via redis
+billiard==4.2.4
+    # via celery
+celery==5.6.3
+    # via regchat-backend
+certifi==2026.11.20
+    # via
+    #   httpcore
+    #   httpx
+    #   requests
+cffi==2.0.0 ; platform_python_implementation != 'PyPy'
+    # via cryptography
+charset-normalizer==3.4.7
+    # via
+    #   pdfminer-six
+    #   reportlab
+    #   requests
+click==8.3.3
+    # via
+    #   celery
+    #   click-didyoumean
+    #   click-plugins
+    #   click-repl
+    #   uvicorn
+click-didyoumean==0.3.1
+    # via celery
+click-plugins==1.1.1.2
+    # via celery
+click-repl==0.3.0
+    # via celery
+colorama==0.4.6 ; sys_platform == 'win32'
+    # via
+    #   click
+    #   tqdm
+    #   uvicorn
+cryptography==50.0.2
+    # via
+    #   google-auth
+    #   pdfminer-six
+    #   pyjwt
+deprecation==2.1.0
+    # via
+    #   postgrest
+    #   storage3
+distro==1.9.0
+    # via
+    #   anthropic
+    #   google-genai
+    #   openai
+docstring-parser==0.18.0
+    # via anthropic
+fastapi==0.163.2
+    # via regchat-backend
+google-auth==2.49.2
+    # via google-genai
+google-genai==1.73.1
+    # via regchat-backend
+h11==0.16.0
+    # via
+    #   httpcore
+    #   uvicorn
+h2==4.4.1
+    # via httpx
+hpack==4.2.0
+    # via h2
+httpcore==1.0.9
+    # via httpx
+httptools==0.7.1
+    # via uvicorn
+httpx==0.28.1
+    # via
+    #   anthropic
+    #   google-genai
+    #   langsmith
+    #   openai
+    #   postgrest
+    #   regchat-backend
+    #   storage3
+    #   supabase
+    #   supabase-auth
+    #   supabase-functions
+hyperframe==6.1.0
+    # via h2
+idna==3.22
+    # via
+    #   anyio
+    #   httpx
+    #   requests
+    #   yarl
+jiter==0.14.0
+    # via
+    #   anthropic
+    #   openai
+jsonpatch==1.33
+    # via langchain-core
+jsonpointer==3.1.1
+    # via jsonpatch
+kombu==5.6.2
+    # via celery
+langchain-core==1.3.3
+    # via langchain-text-splitters
+langchain-protocol==0.0.13
+    # via langchain-core
 langchain-text-splitters==1.1.2
-langchain-core==1.3.3    # Tiré par langchain-text-splitters, épinglé pour une installation reproductible
-tiktoken==0.8.0          # Comptage de tokens OpenAI
-
-# Utilitaires
+    # via regchat-backend
+langsmith==0.8.18
+    # via langchain-core
+markdown-it-py==4.0.0
+    # via rich
+mdurl==0.1.2
+    # via markdown-it-py
+multidict==6.9.1
+    # via yarl
+openai==2.33.0
+    # via regchat-backend
+opentelemetry-api==1.46.1
+    # via fastapi
+orjson==3.13.0 ; platform_python_implementation != 'PyPy'
+    # via langsmith
+packaging==26.2
+    # via
+    #   deprecation
+    #   kombu
+    #   langchain-core
+    #   langsmith
+    #   pytesseract
+pdf2image==1.17.0
+    # via regchat-backend
+pdfminer-six==20251230
+    # via pdfplumber
+pdfplumber==0.11.9
+    # via regchat-backend
+pillow==13.0.0
+    # via
+    #   pdf2image
+    #   pdfplumber
+    #   pytesseract
+    #   regchat-backend
+    #   reportlab
+postgrest==2.25.1
+    # via supabase
+prompt-toolkit==3.0.52
+    # via click-repl
+propcache==0.4.1
+    # via yarl
+pyasn1==0.6.5
+    # via pyasn1-modules
+pyasn1-modules==0.4.2
+    # via google-auth
+pycparser==3.0 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
+pydantic==2.13.3
+    # via
+    #   anthropic
+    #   fastapi
+    #   google-genai
+    #   langchain-core
+    #   langsmith
+    #   openai
+    #   postgrest
+    #   pydantic-settings
+    #   realtime
+    #   regchat-backend
+    #   storage3
+    #   supabase-auth
+pydantic-core==2.46.3
+    # via pydantic
+pydantic-settings==2.16.4
+    # via regchat-backend
+pygments==2.20.0
+    # via rich
+pyjwt==2.15.1
+    # via supabase-auth
+pypdf==7.2.0
+    # via regchat-backend
+pypdfium2==5.7.1
+    # via pdfplumber
+pytesseract==0.3.13
+    # via regchat-backend
+python-dateutil==2.9.0.post0
+    # via celery
 python-dotenv==1.2.2
-rich==13.9.4             # Affichage console coloré
-tenacity==9.0.0          # Retry automatique sur les appels API
-tqdm==4.67.1             # Barres de progression
-httpx==0.26.0
-reportlab==4.2.5
+    # via
+    #   pydantic-settings
+    #   regchat-backend
+    #   uvicorn
+python-multipart==0.0.34
+    # via regchat-backend
+pyyaml==6.0.3
+    # via
+    #   langchain-core
+    #   uvicorn
+realtime==2.25.1
+    # via supabase
+redis==7.4.0
+    # via regchat-backend
+regex==2026.4.4
+    # via tiktoken
+reportlab==4.4.10
+    # via regchat-backend
+requests==2.33.1
+    # via
+    #   google-auth
+    #   google-genai
+    #   langsmith
+    #   requests-toolbelt
+    #   tiktoken
+requests-toolbelt==1.0.0
+    # via langsmith
+rich==15.0.0
+    # via regchat-backend
+six==1.17.0
+    # via python-dateutil
+sniffio==1.3.1
+    # via
+    #   anthropic
+    #   google-genai
+    #   openai
+starlette==1.3.1
+    # via fastapi
+storage3==2.25.1
+    # via supabase
+strenum==0.4.15
+    # via supabase-functions
+supabase==2.25.1
+    # via regchat-backend
+supabase-auth==2.25.1
+    # via supabase
+supabase-functions==2.25.1
+    # via supabase
+tenacity==9.1.4
+    # via
+    #   google-genai
+    #   langchain-core
+    #   regchat-backend
+tiktoken==0.8.0
+    # via regchat-backend
+tqdm==4.67.3
+    # via
+    #   openai
+    #   regchat-backend
+typing-extensions==4.15.0
+    # via
+    #   anthropic
+    #   anyio
+    #   fastapi
+    #   google-genai
+    #   langchain-core
+    #   langchain-protocol
+    #   openai
+    #   opentelemetry-api
+    #   pydantic
+    #   pydantic-core
+    #   pydantic-settings
+    #   realtime
+    #   starlette
+    #   typing-inspection
+typing-inspection==0.4.2
+    # via
+    #   fastapi
+    #   pydantic
+    #   pydantic-settings
+tzdata==2026.2
+    # via
+    #   kombu
+    #   tzlocal
+tzlocal==5.3.1
+    # via celery
+urllib3==2.8.1
+    # via requests
+uuid-utils==0.14.1
+    # via
+    #   langchain-core
+    #   langsmith
+uvicorn==0.46.0
+    # via regchat-backend
+uvloop==0.22.1 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
+    # via uvicorn
+vine==5.1.0
+    # via
+    #   amqp
+    #   celery
+    #   kombu
+watchfiles==1.1.1
+    # via uvicorn
+wcwidth==0.6.0
+    # via prompt-toolkit
+websockets==15.0.1
+    # via
+    #   google-genai
+    #   langsmith
+    #   realtime
+    #   uvicorn
+xxhash==3.7.0
+    # via langsmith
+yarl==1.23.0
+    # via
+    #   postgrest
+    #   storage3
+    #   supabase-functions
+zstandard==0.25.0
+    # via langsmith
