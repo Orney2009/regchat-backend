@@ -49,8 +49,8 @@ class SheetRepository:
         query = sb.table("generated_sheets").select("*").eq("id", sheet_id)
         if user_id:
             query = query.eq("user_id", user_id)
-        result = query.single().execute()
-        return result.data or None
+        result = query.limit(1).execute()
+        return result.data[0] if result.data else None
 
     def upload_sheet_pdf(self, pdf_bytes: bytes, sheet_id: str) -> str:
         """

@@ -1,0 +1,8 @@
+# Le lock de backend/ est la seule source des versions : requirements.txt en est
+# généré (`make requirements`), Dependabot doit donc proposer ses mises à jour ici.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"

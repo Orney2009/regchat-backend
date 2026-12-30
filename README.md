@@ -7,6 +7,12 @@
 
 Frontend: [regchat-frontend](https://github.com/Orney2009/regchat-frontend)
 
+## Preview / Aperçu
+
+![RegChat answering a building-permit question with cited legal texts](docs/screenshots/chat.jpg)
+
+*Chat interface from [regchat-frontend](https://github.com/Orney2009/regchat-frontend), shown with the sample answer in [`sample_response.md`](sample_response.md). · Interface de chat du frontend, affichée avec la réponse d'exemple du dépôt.*
+
 ## English summary
 
 **Problem.** Construction rules in Bénin are scattered across laws, decrees and orders. Architects, contractors and private owners struggle to know which text applies to their project.
@@ -82,6 +88,18 @@ Pour exécuter le projet localement, accédez au dossier `backend/` et suivez ce
      celery -A app.workers.tasks worker --loglevel=info
      ```
 
+### Dépendances des scripts d'ingestion de la racine
+
+Les scripts en ligne de commande de la racine (`ingest.py`, `extractor.py`, `chunker.py`, `db.py`, `embedder.py`…) utilisent les mêmes versions que l'API : `backend/pyproject.toml` et `backend/uv.lock` sont la seule source. `requirements.txt` en est une copie générée, pour installer les scripts avec `pip install -r requirements.txt`. Il reprend toutes les dépendances de l'API : les scripts installent donc aussi FastAPI, Celery, les SDK OpenAI et Anthropic…, sans s'en servir.
+
+- Pour changer une version (y compris après une alerte Dependabot sur `requirements.txt`), dans `backend/` :
+  - dépendance directe (listée dans `pyproject.toml`) : relever sa borne dans `backend/pyproject.toml`, puis `uv lock` ;
+  - dépendance indirecte (urllib3, certifi, cryptography…, absente de `pyproject.toml`) : `uv lock --upgrade-package <nom>`.
+
+  Lancer ensuite `make requirements` à la racine et committer `backend/pyproject.toml` s'il a changé, `backend/uv.lock` et `requirements.txt`.
+- Dependabot surveille `backend/uv.lock` (`.github/dependabot.yml`) : ses PR arrivent sur le lock. Une PR qu'il ouvrirait encore sur `requirements.txt` se ferme, et la montée de version se refait par le circuit ci-dessus.
+- `make requirements-check` (et le test `backend/tests/test_requirements_export.py`) échoue si `requirements.txt` ne correspond plus au lock.
+
 ---
 
 ## 📥 Processus d'indexation d'un document
@@ -102,9 +120,13 @@ L'application repose sur **FastAPI** et met en place des patterns d'Injection de
 
 - **`POST /api/v1/chat/` : Chat RAG :**
   Accepte une requête JSON (validée via Pydantic dans `ChatRequest`) de l'utilisateur contenant sa question et contextes régionaux/règlementaires. Si un token JWT est fourni dans l'en-tête, la conversation est automatiquement liée à l'utilisateur connecté ; sinon elle reste anonyme.
+  Pour poursuivre une conversation, renvoyer son `conversation_id`. Une conversation liée à un utilisateur ne peut être poursuivie que par lui ; une conversation anonyme reste ouverte à quiconque détient son identifiant (y compris après une connexion en cours de discussion). Une conversation inexistante ou appartenant à quelqu'un d'autre renvoie le même `404` (« Conversation introuvable ou vous n'y avez pas accès »), pour ne pas révéler son existence. Si un token est fourni mais refusé (souvent expiré) et que la conversation n'est pas anonyme, la réponse est `401` (« Session expirée, reconnectez-vous. ») : le client doit rafraîchir la session.
 
-- **`POST /api/v1/admin/documents/upload` : Admin :**
-  Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web.
+- **`POST /api/v1/admin/documents/upload` : Admin :** *(Rôle administrateur requis)*
+  Permet l'upload direct d'un texte de loi PDF local vers Supabase, enregistre proprement ses metadata, et place automatiquement la lourde routine d'indexation (OCR, Embedding) en file d'attente (délégation vers Celery) sans bloquer l'usage de la plateforme web. `doc_type` doit être l'un de `loi`, `decret`, `arrete`, `circulaire`, `norme`, `guide`, `autre` (casse et accents ignorés) ; sinon `422`.
+
+- **`GET /api/v1/regulations/` : Liste des réglementations :** *(Public, sans authentification)*
+  Retourne la liste des documents stockés pour un pays (paramètre `country`, code à 3 lettres, par défaut `BEN`) en appliquant une limite de **5 documents les plus récents par `doc_type`**. Chaque élément inclut les champs : `id`, `doc_type` (forme canonique : `loi`, `decret`, `arrete`…), `domain` (nom du domaine), `title`, `description` (à défaut, autorité émettrice et référence au Journal officiel), `enacted_date`, `url`. Les textes réglementaires étant publics, l'endpoint signe sans authentification une URL d'une heure vers chaque PDF du bucket privé ; `url` vaut `null` si la signature échoue.
 
 - **`GET /api/v1/conversations/` : Historique utilisateur :** *(Authentification requise)*
   Retourne la liste de toutes les conversations de l'utilisateur connecté, classées par date de création.
@@ -135,6 +157,14 @@ L'application supporte à la fois des sessions pour les utilisateurs enregistré
 - **Vérification Sécurisée (JWT) :** Une fois connecté sur l'UI, le Frontend obtient un "Access Token" (JWT). Il transmet ce token dans l'en-tête de chacune de ses requêtes (`Authorization: Bearer <token>`).
 - **Cloisonnement des conversations :** Notre Backend FastAPI intercepte le token, le valide auprès de Supabase, extrait l'identifiant exact de l'utilisateur (`user_id`), et lui associe la conversation. Cela permet à chaque utilisateur de lister son propre historique de chat et de reprendre d'anciennes questions.
 
+- **Rôle administrateur :** Toutes les routes `/api/v1/admin/*` exigent un utilisateur connecté dont `app_metadata.role` vaut `admin` (sinon `401` sans token valide, `403` pour un utilisateur ordinaire). Le rôle se lit dans `app_metadata` et non dans `user_metadata`, que l'utilisateur peut modifier lui-même. Pour l'attribuer, exécutez dans l'éditeur SQL Supabase :
+  ```sql
+  update auth.users
+  set raw_app_meta_data = raw_app_meta_data || '{"role": "admin"}'
+  where email = 'admin@exemple.com';
+  ```
+  Le backend relit l'utilisateur auprès de Supabase à chaque requête : le rôle est donc effectif immédiatement, sans reconnexion.
+
 ---
 
 ## 🔌 Exemples d'utilisation de l'API
@@ -157,10 +187,11 @@ curl -X POST "http://localhost:8000/api/v1/chat/" \
 ### 2. Uploader et Indexer un texte de loi (Admin)
 ```bash
 curl -X POST "http://localhost:8000/api/v1/admin/documents/upload" \
+     -H "Authorization: Bearer VOTRE_JWT_TOKEN_ADMIN" \
      -F "file=@/chemin/vers/votre_document.pdf" \
      -F "reference_number=Loi-2023-01" \
      -F "title=Code de Construction" \
-     -F "doc_type=Loi" \
+     -F "doc_type=loi" \
      -F "country=BEN" \
      -F "domain=urbanisme" \
      -F "needs_ocr=false"
@@ -178,19 +209,24 @@ curl -X POST "http://localhost:8000/api/v1/chat/" \
      }'
 ```
 
-### 4. Lister ses conversations (Utilisateur connecté)
+### 4. Lister les réglementations récentes (5 par type de document)
+```bash
+curl -X GET "http://localhost:8000/api/v1/regulations/"
+```
+
+### 5. Lister ses conversations (Utilisateur connecté)
 ```bash
 curl -X GET "http://localhost:8000/api/v1/conversations/" \
      -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE"
 ```
 
-### 5. Recharger une conversation et ses messages
+### 6. Recharger une conversation et ses messages
 ```bash
 curl -X GET "http://localhost:8000/api/v1/conversations/{conversation_id}" \
      -H "Authorization: Bearer VOTRE_JWT_TOKEN_SUPABASE"
 ```
 
-### 6. Générer une fiche synthétique PDF (anonyme)
+### 7. Générer une fiche synthétique PDF (anonyme)
 ```bash
 curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
      -H "Content-Type: application/json" \
@@ -201,7 +237,7 @@ curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
      }'
 ```
 
-### 7. Générer une fiche personnalisée avec paramètres projet (connecté)
+### 8. Générer une fiche personnalisée avec paramètres projet (connecté)
 ```bash
 curl -X POST "http://localhost:8000/api/v1/sheets/generate" \
      -H "Content-Type: application/json" \

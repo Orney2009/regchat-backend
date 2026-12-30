@@ -4,6 +4,7 @@ from app.schemas.conversation import ConversationSchema
 from app.repositories.conversation_repo import ConversationRepository
 from app.api.deps import get_conversation_repo
 from app.api.auth_deps import get_current_user
+from app.services.chat_service import CONVERSATION_NOT_FOUND
 
 router = APIRouter()
 
@@ -28,6 +29,6 @@ def get_conversation(
     if not conv:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, 
-            detail="Conversation introuvable ou vous n'y avez pas accès"
+            detail=CONVERSATION_NOT_FOUND
         )
     return conv
