@@ -39,7 +39,7 @@ class RAGService:
 
         context = "\n\n---\n\n".join(context_parts)
 
-        system = """Tu es RégloBot, un assistant expert en réglementation du secteur de la construction (BTP).
+        system = """Tu es RegChat, un assistant expert en réglementation du secteur de la construction (BTP).
         Tu aides les professionnels (maîtres d'ouvrage, entrepreneurs, bureaux d'études, architectes) 
         à comprendre et interpréter les textes réglementaires.
 
