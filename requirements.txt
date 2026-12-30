@@ -1,4 +1,9 @@
 # Installer avec : pip install -r requirements.txt
+#
+# Dépendances des scripts d'ingestion en ligne de commande de la racine
+# (ingest.py, extractor.py, chunker.py…). L'API de backend/ a les siennes
+# dans backend/pyproject.toml et backend/uv.lock. Rien ne relie les deux
+# fichiers : une montée de version de sécurité se fait dans les deux.
 
 # Supabase
 supabase==2.10.0
@@ -10,7 +15,7 @@ google-genai==0.7.0
 pypdf==7.2.0
 pdfplumber==0.11.9
 pytesseract==0.3.13      # OCR pour les PDFs scannés
-Pillow==13.0.0           # Requis par pytesseract
+Pillow==13.0.0           # Requis par pytesseract et pdf2image
 pdf2image==1.17.0        # Conversion PDF → images pour OCR
 
 # Découpage en chunks
