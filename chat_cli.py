@@ -16,7 +16,7 @@ from rich.console import Console
 from rich.panel import Panel
 
 from db import (
-    create_anonymous_conversation,
+    create_conversation,
     get_client,
     get_country_id,
     get_domain_id,
@@ -121,7 +121,7 @@ def main():
 
     country_id = get_country_id(args.country)
     domain_id = get_domain_id(country_id, args.domain) if args.domain else None
-    conversation_id = create_anonymous_conversation(country_id=country_id, domain_id=domain_id)
+    conversation_id = create_conversation(country_id=country_id, domain_id=domain_id)
     insert_message(conversation_id=conversation_id, role="user", content=args.question)
 
     query_embedding = embed_query(llm_client, args.question)
