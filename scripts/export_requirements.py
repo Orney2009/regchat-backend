@@ -58,10 +58,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if not args.check:
-        args.output.write_text(expected)
+        args.output.write_text(expected, encoding="utf-8", newline="\n")
         return 0
 
-    current = args.output.read_text() if args.output.exists() else ""
+    current = args.output.read_text(encoding="utf-8") if args.output.exists() else ""
     if current != expected:
         sys.stderr.write(
             f"{args.output} ne correspond plus à backend/uv.lock : lancer `make requirements`.\n"
