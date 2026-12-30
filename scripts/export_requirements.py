@@ -29,11 +29,15 @@ def render_requirements() -> str:
     uv = os.environ.get("UV", "uv")
     # --locked plutôt que --frozen : un pyproject.toml modifié sans `uv lock`
     # doit faire échouer l'export au lieu de produire des versions périmées.
+    # --no-annotate : les blocs « # via » changent de forme d'une version de uv
+    # à l'autre et feraient échouer --check sans changement de dépendances ;
+    # `uv tree --invert --package <nom>` redonne l'origine d'une dépendance.
     exported = subprocess.run(
         [
             uv, "export",
             "--project", str(REPO_ROOT / "backend"),
             "--locked", "--no-hashes", "--no-dev", "--no-emit-project", "--no-header",
+            "--no-annotate",
             "--quiet",
         ],
         capture_output=True,
