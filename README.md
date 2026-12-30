@@ -90,7 +90,7 @@ Pour exécuter le projet localement, accédez au dossier `backend/` et suivez ce
 
 ### Dépendances des scripts d'ingestion de la racine
 
-Les scripts en ligne de commande de la racine (`ingest.py`, `extractor.py`, `chunker.py`, `db.py`, `embedder.py`…) utilisent les mêmes versions que l'API : `backend/pyproject.toml` et `backend/uv.lock` sont la seule source. `requirements.txt` en est une copie générée, pour installer les scripts avec `pip install -r requirements.txt`.
+Les scripts en ligne de commande de la racine (`ingest.py`, `extractor.py`, `chunker.py`, `db.py`, `embedder.py`…) utilisent les mêmes versions que l'API : `backend/pyproject.toml` et `backend/uv.lock` sont la seule source. `requirements.txt` en est une copie générée, pour installer les scripts avec `pip install -r requirements.txt`. Il reprend toutes les dépendances de l'API : les scripts installent donc aussi FastAPI, Celery, les SDK OpenAI et Anthropic…, sans s'en servir.
 
 - Pour changer une version (y compris après une alerte Dependabot sur `requirements.txt`), dans `backend/` :
   - dépendance directe (listée dans `pyproject.toml`) : relever sa borne dans `backend/pyproject.toml`, puis `uv lock` ;
