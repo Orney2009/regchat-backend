@@ -23,7 +23,7 @@ HEADER = """\
 """
 
 
-def render() -> str:
+def render_requirements() -> str:
     # `uv run` expose son propre binaire dans UV : on reste sur la même version
     # de uv que celle qui fait tourner les tests, donc le même format d'export.
     uv = os.environ.get("UV", "uv")
@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        expected = render()
+        expected = render_requirements()
     except FileNotFoundError:
         sys.stderr.write("uv introuvable : l'installer (https://docs.astral.sh/uv/).\n")
         return 2
