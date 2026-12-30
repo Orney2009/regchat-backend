@@ -3,6 +3,7 @@ requirements.txt (scripts d'ingestion de la racine) est une sortie de
 backend/uv.lock : ces tests passent par le script d'export, comme `make`.
 """
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -17,12 +18,13 @@ def locked_version(name: str) -> str:
     return next(p["version"] for p in lock["package"] if p["name"] == name)
 
 
-def run_export(*args: str) -> subprocess.CompletedProcess:
+def run_export(*args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, str(EXPORT_SCRIPT), *args],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
+        env=env,
     )
 
 
@@ -40,6 +42,16 @@ def test_check_rejects_a_hand_edited_file(tmp_path):
 
     assert result.returncode == 1
     assert "make requirements" in result.stderr
+
+
+def test_missing_uv_is_reported_apart_from_a_stale_file(tmp_path):
+    env = {**os.environ, "UV": str(tmp_path / "absent" / "uv")}
+
+    result = run_export("--check", env=env)
+
+    assert result.returncode == 2
+    assert "uv introuvable" in result.stderr
+    assert "Traceback" not in result.stderr
 
 
 def test_generated_file_pins_the_locked_versions_and_passes_check(tmp_path):

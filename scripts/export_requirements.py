@@ -50,6 +50,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         expected = render()
+    except FileNotFoundError:
+        sys.stderr.write("uv introuvable : l'installer (https://docs.astral.sh/uv/).\n")
+        return 2
     except subprocess.CalledProcessError as error:
         sys.stderr.write(error.stderr)
         return 2
