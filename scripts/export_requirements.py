@@ -18,7 +18,8 @@ HEADER = """\
 # Les versions se changent dans backend/, y compris pour une alerte Dependabot
 # ouverte sur ce fichier : borne dans pyproject.toml puis `uv lock` pour une
 # dépendance directe, `uv lock --upgrade-package <nom>` pour une indirecte.
-# Installation des scripts d'ingestion : pip install -r requirements.txt
+# Installation des scripts d'ingestion (Python 3.11 ou plus, comme backend/) :
+# pip install -r requirements.txt
 """
 
 
